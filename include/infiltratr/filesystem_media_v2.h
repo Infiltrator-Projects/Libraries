@@ -78,4 +78,23 @@ ifs_fs_volume_media_v2(const IfsFsModuleApiV2 *api)
 #undef IFS_MEDIA_MATCH
     return p;
 }
+/* UUIDs are the sixteen on-media identity bytes in display order. A null
+ * pointer is invalid. Sixteen zero bytes request an unset identity where
+ * the format supports it. Old clients continue to negotiate the unchanged
+ * offline capability mask, even when a provider implements this suffix. */
+typedef struct {
+    IfsFsVolumeMediaOpsV2 media;
+    int (*set_uuid)(const IfsFsMediaTargetV2 *, const uint8_t uuid[16]);
+} IfsFsVolumeIdentityOpsV2;
+
+static inline const IfsFsVolumeIdentityOpsV2 *
+ifs_fs_volume_identity_v2(const IfsFsModuleApiV2 *api)
+{
+    const IfsFsVolumeMediaOpsV2 *media = ifs_fs_volume_media_v2(api);
+    if (!media || !(media->media_capabilities & IFS_FS_MEDIA_INSPECT) ||
+        media->volume.header.structure_bytes < sizeof(IfsFsVolumeIdentityOpsV2))
+        return NULL;
+    const IfsFsVolumeIdentityOpsV2 *identity = (const IfsFsVolumeIdentityOpsV2 *)media;
+    return identity->set_uuid ? identity : NULL;
+}
 #endif
