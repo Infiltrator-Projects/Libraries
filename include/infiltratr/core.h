@@ -1,299 +1,101 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-/**
- * @file core.h
- * @brief Dependency-free C primitives and project identity shared by programs.
- *
- * This interface is C11-compatible and does not depend on GLib, GTK or an
- * operating-system API. Applications may therefore use the same source on
- * Linux and retain a clean boundary for future platform providers.
- *
- * Unless a function documents otherwise, caller-owned output storage remains
- * owned by the caller, no allocation is performed, and functions are
- * re-entrant provided callers do not concurrently modify the same objects.
- *
- * ABI-bearing structures use a size/version prefix. Within one ABI version,
- * implementations require the caller's structure to cover every field defined
- * by that ABI version, but do not require trailing padding or future appended
- * fields. This permits compatible structure extension within the same shared
- * library major version while still rejecting incomplete structures.
- *
- * @author Shannon Smith
- * @copyright Copyright (c) 1993-2026 Shannon Smith
- * @license GPL-3.0-or-later
- */
-#ifndef INFILTRATR_COMMON_CORE_H
-#define INFILTRATR_COMMON_CORE_H
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-#include <stdio.h>
-
-#ifdef __cplusplus
-extern "C" {
-#endif
-
-#define INFILTRATR_COMMON_VERSION "1.19.97"
-#define INFILTRATR_PROJECT_INFO_ABI 1U
-#define INFILTRATR_SCALE_OPTIONS_ABI 1U
-#define INFILTRATR_ARRAY_LENGTH(array) (sizeof(array) / sizeof((array)[0]))
-
-/**
- * Stable, toolkit-neutral project identity consumed by application adapters.
- *
- * `struct_size` and `abi_version` form the ABI header. Version 1 validation
- * requires `struct_size` to cover all version-1 fields through
- * `copyright_text`; trailing structure padding and future appended fields are
- * not required. `abi_version` must equal `INFILTRATR_PROJECT_INFO_ABI`.
- * Every string field is required and must point to a non-empty NUL-terminated
- * string for a record to be considered valid.
- */
-typedef struct {
-    size_t struct_size;
-    uint32_t abi_version;
-    const char *program_name;
-    const char *executable_name;
-    const char *application_id;
-    const char *version;
-    const char *source_id;
-    const char *build_profile;
-    const char *author;
-    const char *website;
-    const char *license_id;
-    const char *comments;
-    const char *icon_name;
-    const char *copyright_text;
-} InfiltratrProjectInfo;
-
-/** Initialise a project record while keeping added ABI fields zeroed. */
-#define INFILTRATR_PROJECT_INFO_INIT \
-    { .struct_size = sizeof(InfiltratrProjectInfo), \
-      .abi_version = INFILTRATR_PROJECT_INFO_ABI }
-
-/**
- * Scaling policy used by the canonical shared quantity formatter.
- *
- * `minimum_unit` and `maximum_unit` are inclusive indices into the unit table
- * supplied by the caller. `SIZE_MAX` for `maximum_unit` means the last unit.
- * The formatter can therefore auto-scale, force one unit, or constrain a
- * display to any useful range without duplicating the scaling algorithm.
- *
- * `divisor` must be finite and greater than 1. `decimal_places` is limited to
- * 0..9. `integer_threshold` must be finite and non-negative. ABI version 1
- * requires the structure to cover all fields through
- * `zero_below_minimum_unit`; trailing padding and future appended fields are
- * not required.
- */
-typedef struct {
-    size_t struct_size;
-    uint32_t abi_version;
-    long double divisor;
-    size_t minimum_unit;
-    size_t maximum_unit;
-    unsigned int decimal_places;
-    long double integer_threshold;
-    bool integer_at_minimum_unit;
-    bool zero_below_minimum_unit;
-} InfiltratrScaleOptions;
-
-/** Default binary auto-scaling policy with one fractional digit. */
-#define INFILTRATR_SCALE_OPTIONS_INIT \
-    { .struct_size = sizeof(InfiltratrScaleOptions), \
-      .abi_version = INFILTRATR_SCALE_OPTIONS_ABI, \
-      .divisor = 1024.0L, \
-      .minimum_unit = 0U, \
-      .maximum_unit = SIZE_MAX, \
-      .decimal_places = 1U, \
-      .integer_threshold = 100.0L, \
-      .integer_at_minimum_unit = true, \
-      .zero_below_minimum_unit = false }
-
-/** Validate the ABI prefix and every required non-empty project-info string. */
-bool infiltratr_project_info_is_valid(const InfiltratrProjectInfo *info);
-
-/**
- * Print stable machine-readable project identity as `name=value` lines.
- * Control bytes in string fields are replaced by spaces. Returns zero on
- * complete output or -1 for invalid input/stream failure.
- */
-int infiltratr_project_info_print(FILE *stream,
-                                  const InfiltratrProjectInfo *info);
-
-/**
- * Return the canonical human-readable label for a shared build profile.
- *
- * Canonical profiles are `generic`, `native`, `cmake`, `source` and
- * `development`. Unknown, NULL and empty profiles deliberately map to the
- * development label so presentation code never invents a second profile
- * vocabulary.
- */
-const char *infiltratr_build_profile_label(const char *profile);
-
-/** Overlap-safe bounded copy that treats NULL source as empty and always NUL-terminates valid storage. */
-void infiltratr_copy_string(char *destination, size_t size,
-                            const char *source);
-/** Trim leading/trailing C-library whitespace from a mutable string in place. */
-void infiltratr_trim(char *text);
-/** Remove trailing CR/LF bytes only, preserving all other whitespace. */
-void infiltratr_trim_line_end(char *text);
-/** NULL-safe equality: two NULL pointers compare equal; NULL and text do not. */
-bool infiltratr_string_equal(const char *left, const char *right);
-/** Return true when `text` begins with `prefix`; NULL input is false. */
-bool infiltratr_string_starts_with(const char *text, const char *prefix);
-/** Return true when `text` ends with `suffix`; NULL input is false. */
-bool infiltratr_string_ends_with(const char *text, const char *suffix);
-
-/** Return true only for the six ASCII whitespace bytes. */
-bool infiltratr_ascii_is_space(unsigned char value);
-/** Return true only for ASCII A-Z or a-z. */
-bool infiltratr_ascii_is_alpha(unsigned char value);
-/** Return true only for ASCII 0-9. */
-bool infiltratr_ascii_is_digit(unsigned char value);
-/** Return true only for ASCII letters or decimal digits. */
-bool infiltratr_ascii_is_alnum(unsigned char value);
-/** Return true only for ASCII hexadecimal digits 0-9/A-F/a-f. */
-bool infiltratr_ascii_is_xdigit(unsigned char value);
-/** Convert one ASCII byte to lowercase; all non-A-Z bytes are unchanged. */
-unsigned char infiltratr_ascii_to_lower(unsigned char value);
-/** Convert one ASCII byte to uppercase; all non-a-z bytes are unchanged. */
-unsigned char infiltratr_ascii_to_upper(unsigned char value);
-/**
- * Compare complete NUL-terminated strings using deterministic ASCII-only
- * case folding. Two NULL pointers compare equal; NULL and text do not.
- */
-bool infiltratr_ascii_equal_ci(const char *left, const char *right);
-/** Return true when text begins with prefix using ASCII-only case folding. */
-bool infiltratr_ascii_starts_with_ci(const char *text, const char *prefix);
-/**
- * Lexically compare complete NUL-terminated strings using deterministic
- * ASCII-only case folding. The result is negative, zero or positive using
- * unsigned-byte ordering after folding A-Z to a-z. Two NULL pointers compare
- * equal; NULL sorts before non-NULL text.
- */
-int infiltratr_ascii_compare_ci(const char *left, const char *right);
-/** Return true when needle occurs in text using ASCII-only case folding. */
-bool infiltratr_ascii_contains_ci(const char *text, const char *needle);
-
-/** Standard 64-bit FNV-1a offset basis for a new stable hash stream. */
-#define INFILTRATR_FNV1A64_OFFSET_BASIS UINT64_C(14695981039346656037)
-
-/**
- * Mix one byte into a 64-bit FNV-1a stream.
- *
- * This is a stable, non-cryptographic identity/signature hash. It must not be
- * used for authentication, adversarial collision resistance or secrets.
- */
-uint64_t infiltratr_fnv1a64_mix_byte(uint64_t hash, unsigned char value);
-/**
- * Mix one NUL-terminated byte string into a 64-bit FNV-1a stream.
- *
- * The terminating NUL is not included. NULL is treated as an empty string.
- */
-uint64_t infiltratr_fnv1a64_mix_text(uint64_t hash, const char *text);
-/**
- * Mix one uint64 value in explicit little-endian byte order into FNV-1a.
- *
- * Explicit byte order makes the result stable across host architectures.
- */
-uint64_t infiltratr_fnv1a64_mix_u64_le(uint64_t hash, uint64_t value);
-
-/**
- * Parse a complete unsigned integer in base 0 or 2..36.
- * Surrounding C-library whitespace is accepted; either sign is rejected.
- * Caller output is unchanged on syntax/range failure.
- */
-bool infiltratr_parse_u64(const char *text, unsigned int base,
-                          uint64_t *value);
-/**
- * Parse a complete signed integer in base 0 or 2..36.
- * Surrounding C-library whitespace and an optional sign are accepted. Caller
- * output is unchanged on syntax/range failure.
- */
-bool infiltratr_parse_i64(const char *text, unsigned int base,
-                          int64_t *value);
-/** Parse an unsigned integer and require the inclusive caller-supplied range. */
-bool infiltratr_parse_u64_range(const char *text, unsigned int base,
-                                uint64_t minimum, uint64_t maximum,
-                                uint64_t *value);
-/** Parse a signed integer and require the inclusive caller-supplied range. */
-bool infiltratr_parse_i64_range(const char *text, unsigned int base,
-                                int64_t minimum, int64_t maximum,
-                                int64_t *value);
-
-/**
- * Parse one complete finite ASCII-decimal value independent of process locale.
- *
- * The grammar accepts surrounding ASCII whitespace, optional sign, integer or
- * fractional digits and an optional decimal exponent. NaN/Inf spellings,
- * hexadecimal floats, trailing data, overflow and underflow to zero are
- * rejected. Conversion to IEEE-754 binary64 is performed with exact integer
- * arithmetic and round-to-nearest, ties-to-even semantics; it does not depend
- * on process locale, host `long double` precision or the active floating-point
- * rounding mode. Input length is not capped: digits beyond the representation-
- * derived rounding guard are consumed and tracked with exact sticky semantics.
- * Caller output is unchanged on failure.
- */
-bool infiltratr_parse_double(const char *text, double *value);
-/** Parse a finite decimal and require the inclusive non-NaN range. */
-bool infiltratr_parse_double_range(const char *text, double minimum,
-                                   double maximum, double *value);
-
-/** Clamp a finite ordered range; invalid/NaN range input returns `value` unchanged. */
-double infiltratr_clamp_double(double value, double lower, double upper);
-/** Checked uint64 addition; caller output is unchanged on overflow/failure. */
-bool infiltratr_u64_add_checked(uint64_t left, uint64_t right,
-                                uint64_t *result);
-/** Saturating uint64 addition. */
-uint64_t infiltratr_u64_add_saturating(uint64_t left, uint64_t right);
-/** Saturating uint64 multiplication. */
-uint64_t infiltratr_u64_multiply_saturating(uint64_t left, uint64_t right);
-/** Return `part / whole` as a percentage clamped to 0..100; zero whole maps to 0. */
-double infiltratr_percent_u64(uint64_t part, uint64_t whole);
-/**
- * Calculate the delta between two samples of a monotonic unsigned counter.
- *
- * Counter rollback returns false. Caller output is unchanged on failure so a
- * domain-specific fallback can be established before calling when required.
- */
-bool infiltratr_u64_counter_delta(uint64_t current, uint64_t previous,
-                                  uint64_t *delta);
-/**
- * Convert a monotonic unsigned counter delta into a rate.
- * Counter rollback, invalid scale/time or an unrepresentable result returns
- * false and writes 0.0 to a valid `rate` output.
- */
-bool infiltratr_u64_counter_rate(uint64_t current, uint64_t previous,
-                                 long double units_per_count,
-                                 double elapsed_seconds, double *rate);
-
-/**
- * Apply a validated scaling policy and return the scaled value/unit index.
- * Both outputs are required and remain unchanged on validation failure.
- */
-bool infiltratr_scale_quantity(long double value,
-                               const InfiltratrScaleOptions *options,
-                               size_t unit_count, long double *scaled_value,
-                               size_t *unit_index);
-/**
- * Scale and render one finite quantity into caller storage.
- * Valid storage is cleared before processing; false reports invalid policy,
- * missing units or truncation.
- */
-bool infiltratr_format_scaled_quantity(long double value,
-                                        const char *const *units,
-                                        size_t unit_count,
-                                        const char *suffix,
-                                        const InfiltratrScaleOptions *options,
-                                        char *buffer, size_t buffer_size);
-/** Binary-scale bytes using the compact B/KB/MB/GB/TB project display labels. */
-char *infiltratr_format_bytes(uint64_t bytes, char *buffer,
-                              size_t buffer_size);
-/** Binary-scale a finite non-negative byte rate; invalid/negative input maps to zero. */
-char *infiltratr_format_rate(double bytes_per_second, char *buffer,
-                             size_t buffer_size);
-
-#ifdef __cplusplus
-}
-#endif
-
-#endif
+YªçŠx-®éÜj×¢ëiºÚ+Š§j[h‘éÜ¢éíã|N‹Z–‹­¦ëeŠw¬Ô¼¼MA`µ1¥•¹Í”µ%‘•¹Ñ¥™¥•ÈèA0´Ì¸Àµ½Èµ±…Ñ•È(¼¨¨(€¨™¥±”½É”¹ (€¨‰É¥•˜•Á•¹‘•¹äµ™É•”ÁÉ¥µ¥Ñ¥Ù•Ì…¹ÁÉ½©•Ğ¥‘•¹Ñ¥ÑäÍ¡…É•‰äÁÉ½É…µÌ¸(€¨(€¨Q¡¥Ì¥¹Ñ•É™…”¥ÌÄÄµ½µÁ…Ñ¥‰±”…¹‘½•Ì¹½Ğ‘•Á•¹½¸1¥ˆ°Q,½È…¸(€¨½Á•É…Ñ¥¹œµÍåÍÑ•´A$¸ÁÁ±¥…Ñ¥½¹Ìµ…äÑ¡•É•™½É”ÕÍ”Ñ¡”Í…µ”Í½ÕÉ”½¸(€¨1¥¹Õà…¹É•Ñ…¥¸„±•…¸‰½Õ¹‘…Éä™½È™ÕÑÕÉ”Á±…Ñ™½É´ÁÉ½Ù¥‘•ÉÌ¸(€¨(€¨U¹±•ÍÌ„™Õ¹Ñ¥½¸‘½Õµ•¹ÑÌ½Ñ¡•Éİ¥Í”°…±±•Èµ½İ¹•½ÕÑÁÕĞÍÑ½É…”É•µ…¥¹Ì(€¨½İ¹•‰äÑ¡”…±±•È°¹¼…±±½…Ñ¥½¸¥ÌÁ•É™½Éµ•°…¹™Õ¹Ñ¥½¹Ì…É”(€¨É”µ•¹ÑÉ…¹ĞÁÉ½Ù¥‘•…±±•ÉÌ‘¼¹½Ğ½¹ÕÉÉ•¹Ñ±äµ½‘¥™äÑ¡”Í…µ”½‰©•ÑÌ¸(€¨(€¨	$µ‰•…É¥¹œÍÑÉÕÑÕÉ•ÌÕÍ”„Í¥é”½Ù•ÉÍ¥½¸ÁÉ•™¥à¸]¥Ñ¡¥¸½¹”	$Ù•ÉÍ¥½¸°(€¨¥µÁ±•µ•¹Ñ…Ñ¥½¹ÌÉ•ÅÕ¥É”Ñ¡”…±±•ÈÌÍÑÉÕÑÕÉ”Ñ¼½Ù•È•Ù•Éä™¥•±‘•™¥¹•(€¨‰äÑ¡…Ğ	$Ù•ÉÍ¥½¸°‰ÕĞ‘¼¹½ĞÉ•ÅÕ¥É”ÑÉ…¥±¥¹œÁ…‘‘¥¹œ½È™ÕÑÕÉ”…ÁÁ•¹‘•(€¨™¥•±‘Ì¸Q¡¥ÌÁ•Éµ¥ÑÌ½µÁ…Ñ¥‰±”ÍÑÉÕÑÕÉ”•áÑ•¹Í¥½¸İ¥Ñ¡¥¸Ñ¡”Í…µ”Í¡…É•(€¨±¥‰É…Éäµ…©½ÈÙ•ÉÍ¥½¸İ¡¥±”ÍÑ¥±°É•©•Ñ¥¹œ¥¹½µÁ±•Ñ”ÍÑÉÕÑÕÉ•Ì¸(€¨(€¨…ÕÑ¡½ÈM¡…¹¹½¸Mµ¥Ñ (€¨½ÁåÉ¥¡Ğ½ÁåÉ¥¡Ğ€¡Œ¤€ÄääÌ´ÈÀÈØM¡…¹¹½¸Mµ¥Ñ (€¨±¥•¹Í”A0´Ì¸Àµ½Èµ±…Ñ•È(€¨¼(¥™¹‘•˜%9%1QIQI}=55=9}=I} (‘•™¥¹”%9%1QIQI}=55=9}=I} ((¥¹±Õ‘”€ñÍÑ‘‰½½°¹ ø(¥¹±Õ‘”€ñÍÑ‘‘•˜¹ ø(¥¹±Õ‘”€ñÍÑ‘¥¹Ğ¹ ø(¥¹±Õ‘”€ñÍÑ‘¥¼¹ ø((¥™‘•˜}}Á±ÕÍÁ±ÕÌ)•áÑ•É¸€‰ˆì(•¹‘¥˜((‘•™¥¹”%9%1QIQI}=55=9}YIM%=8€ˆÄ¸Ää¸äàˆ(‘•™¥¹”%9%1QIQI}AI=)Q}%9=}	$€ÅT(‘•™¥¹”%9%1QIQI}M1}=AQ%=9M}	$€ÅT(‘•™¥¹”%9%1QIQI}IIe}19Q ¡…ÉÉ…ä¤€¡Í¥é•½˜¡…ÉÉ…ä¤€¼Í¥é•½˜ ¡…ÉÉ…ä¥lÁt¤¤((¼¨¨(€¨MÑ…‰±”°Ñ½½±­¥Ğµ¹•ÕÑÉ…°ÁÉ½©•Ğ¥‘•¹Ñ¥Ñä½¹ÍÕµ•‰ä…ÁÁ±¥…Ñ¥½¸…‘…ÁÑ•ÉÌ¸(€¨(€¨ÍÑÉÕÑ}Í¥é•€…¹…‰¥}Ù•ÉÍ¥½¹€™½É´Ñ¡”	$¡•…‘•È¸Y•ÉÍ¥½¸€ÄÙ…±¥‘…Ñ¥½¸(€¨É•ÅÕ¥É•ÌÍÑÉÕÑ}Í¥é•€Ñ¼½Ù•È…±°Ù•ÉÍ¥½¸´Ä™¥•±‘ÌÑ¡É½Õ (€¨½ÁåÉ¥¡Ñ}Ñ•áÑ€ìÑÉ…¥±¥¹œÍÑÉÕÑÕÉ”Á…‘‘¥¹œ…¹™ÕÑÕÉ”…ÁÁ•¹‘•™¥•±‘Ì…É”(€¨¹½ĞÉ•ÅÕ¥É•¸…‰¥}Ù•ÉÍ¥½¹€µÕÍĞ•ÅÕ…°%9%1QIQI}AI=)Q}%9=}	%€¸(€¨Ù•ÉäÍÑÉ¥¹œ™¥•±¥ÌÉ•ÅÕ¥É•…¹µÕÍĞÁ½¥¹ĞÑ¼„¹½¸µ•µÁÑä9U0µÑ•Éµ¥¹…Ñ•(€¨ÍÑÉ¥¹œ™½È„É•½ÉÑ¼‰”½¹Í¥‘•É•Ù…±¥¸(€¨¼)ÑåÁ•‘•˜ÍÑÉÕĞì(€€€Í¥é•}ĞÍÑÉÕÑ}Í¥é”ì(€€€Õ¥¹ĞÌÉ}Ğ…‰¥}Ù•ÉÍ¥½¸ì(€€€½¹ÍĞ¡…È€©ÁÉ½É…µ}¹…µ”ì(€€€½¹ÍĞ¡…È€©•á•ÕÑ…‰±•}¹…µ”ì(€€€½¹ÍĞ¡…È€©…ÁÁ±¥…Ñ¥½¹}¥ì(€€€½¹ÍĞ¡…È€©Ù•ÉÍ¥½¸ì(€€€½¹ÍĞ¡…È€©Í½ÕÉ•}¥ì(€€€½¹ÍĞ¡…È€©‰Õ¥±‘}ÁÉ½™¥±”ì(€€€½¹ÍĞ¡…È€©…ÕÑ¡½Èì(€€€½¹ÍĞ¡…È€©İ•‰Í¥Ñ”ì(€€€½¹ÍĞ¡…È€©±¥•¹Í•}¥ì(€€€½¹ÍĞ¡…È€©½µµ•¹ÑÌì(€€€½¹ÍĞ¡…È€©¥½¹}¹…µ”ì(€€€½¹ÍĞ¡…È€©½ÁåÉ¥¡Ñ}Ñ•áĞì)ô%¹™¥±ÑÉ…ÑÉAÉ½©•Ñ%¹™¼ì((¼¨¨%¹¥Ñ¥…±¥Í”„ÁÉ½©•ĞÉ•½Éİ¡¥±”­••Á¥¹œ…‘‘•	$™¥•±‘Ìé•É½•¸€¨¼(‘•™¥¹”%9%1QIQI}AI=)Q}%9=}%9%Pp(€€€ì€¹ÍÑÉÕÑ}Í¥é”€ôÍ¥é•½˜¡%¹™¥±ÑÉ…ÑÉAÉ½©•Ñ%¹™¼¤°p(€€€€€€¹…‰¥}Ù•ÉÍ¥½¸€ô%9%1QIQI}AI=)Q}%9=}	$ô((¼¨¨(€¨M…±¥¹œÁ½±¥äÕÍ•‰äÑ¡”…¹½¹¥…°Í¡…É•ÅÕ…¹Ñ¥Ñä™½Éµ…ÑÑ•È¸(€¨(€¨µ¥¹¥µÕµ}Õ¹¥Ñ€…¹µ…á¥µÕµ}Õ¹¥Ñ€…É”¥¹±ÕÍ¥Ù”¥¹‘¥•Ì¥¹Ñ¼Ñ¡”Õ¹¥ĞÑ…‰±”(€¨ÍÕÁÁ±¥•‰äÑ¡”…±±•È¸M%i}5a€™½Èµ…á¥µÕµ}Õ¹¥Ñ€µ•…¹ÌÑ¡”±…ÍĞÕ¹¥Ğ¸(€¨Q¡”™½Éµ…ÑÑ•È…¸Ñ¡•É•™½É”…ÕÑ¼µÍ…±”°™½É”½¹”Õ¹¥Ğ°½È½¹ÍÑÉ…¥¸„(€¨‘¥ÍÁ±…äÑ¼…¹äÕÍ•™Õ°É…¹”İ¥Ñ¡½ÕĞ‘ÕÁ±¥…Ñ¥¹œÑ¡”Í…±¥¹œ…±½É¥Ñ¡´¸(€¨(€¨‘¥Ù¥Í½É€µÕÍĞ‰”™¥¹¥Ñ”…¹É•…Ñ•ÈÑ¡…¸€Ä¸‘•¥µ…±}Á±…•Í€¥Ì±¥µ¥Ñ•Ñ¼(€¨€À¸¸ä¸¥¹Ñ••É}Ñ¡É•Í¡½±‘€µÕÍĞ‰”™¥¹¥Ñ”…¹¹½¸µ¹•…Ñ¥Ù”¸	$Ù•ÉÍ¥½¸€Ä(€¨É•ÅÕ¥É•ÌÑ¡”ÍÑÉÕÑÕÉ”Ñ¼½Ù•È…±°™¥•±‘ÌÑ¡É½Õ (€¨é•É½}‰•±½İ}µ¥¹¥µÕµ}Õ¹¥Ñ€ìÑÉ…¥±¥¹œÁ…‘‘¥¹œ…¹™ÕÑÕÉ”…ÁÁ•¹‘•™¥•±‘Ì…É”(€¨¹½ĞÉ•ÅÕ¥É•¸(€¨¼)ÑåÁ•‘•˜ÍÑÉÕĞì(€€€Í¥é•}ĞÍÑÉÕÑ}Í¥é”ì(€€€Õ¥¹ĞÌÉ}Ğ…‰¥}Ù•ÉÍ¥½¸ì(€€€±½¹œ‘½Õ‰±”‘¥Ù¥Í½Èì(€€€Í¥é•}Ğµ¥¹¥µÕµ}Õ¹¥Ğì(€€€Í¥é•}Ğµ…á¥µÕµ}Õ¹¥Ğì(€€€Õ¹Í¥¹•¥¹Ğ‘•¥µ…±}Á±…•Ìì(€€€±½¹œ‘½Õ‰±”¥¹Ñ••É}Ñ¡É•Í¡½±ì(€€€‰½½°¥¹Ñ••É}…Ñ}µ¥¹¥µÕµ}Õ¹¥Ğì(€€€‰½½°é•É½}‰•±½İ}µ¥¹¥µÕµ}Õ¹¥Ğì)ô%¹™¥±ÑÉ…ÑÉM…±•=ÁÑ¥½¹Ìì((¼¨¨•™…Õ±Ğ‰¥¹…Éä…ÕÑ¼µÍ…±¥¹œÁ½±¥äİ¥Ñ ½¹”™É…Ñ¥½¹…°‘¥¥Ğ¸€¨¼(‘•™¥¹”%9%1QIQI}M1}=AQ%=9M}%9%Pp(€€€ì€¹ÍÑÉÕÑ}Í¥é”€ôÍ¥é•½˜¡%¹™¥±ÑÉ…ÑÉM…±•=ÁÑ¥½¹Ì¤°p(€€€€€€¹…‰¥}Ù•ÉÍ¥½¸€ô%9%1QIQI}M1}=AQ%=9M}	$°p(€€€€€€¹‘¥Ù¥Í½È€ô€ÄÀÈĞ¸Á0°p(€€€€€€¹µ¥¹¥µÕµ}Õ¹¥Ğ€ô€ÁT°p(€€€€€€¹µ…á¥µÕµ}Õ¹¥Ğ€ôM%i}5`°p(€€€€€€¹‘•¥µ…±}Á±…•Ì€ô€ÅT°p(€€€€€€¹¥¹Ñ••É}Ñ¡É•Í¡½±€ô€ÄÀÀ¸Á0°p(€€€€€€¹¥¹Ñ••É}…Ñ}µ¥¹¥µÕµ}Õ¹¥Ğ€ôÑÉÕ”°p(€€€€€€¹é•É½}‰•±½İ}µ¥¹¥µÕµ}Õ¹¥Ğ€ô™…±Í”ô((¼¨¨Y…±¥‘…Ñ”Ñ¡”	$ÁÉ•™¥à…¹•Ù•ÉäÉ•ÅÕ¥É•¹½¸µ•µÁÑäÁÉ½©•Ğµ¥¹™¼ÍÑÉ¥¹œ¸€¨¼)‰½½°¥¹™¥±ÑÉ…ÑÉ}ÁÉ½©•Ñ}¥¹™½}¥Í}Ù…±¥¡½¹ÍĞ%¹™¥±ÑÉ…ÑÉAÉ½©•Ñ%¹™¼€©¥¹™¼¤ì((¼¨¨(€¨AÉ¥¹ĞÍÑ…‰±”µ…¡¥¹”µÉ•…‘…‰±”ÁÉ½©•Ğ¥‘•¹Ñ¥Ñä…Ì¹…µ”õÙ…±Õ•€±¥¹•Ì¸(€¨½¹ÑÉ½°‰åÑ•Ì¥¸ÍÑÉ¥¹œ™¥•±‘Ì…É”É•Á±…•‰äÍÁ…•Ì¸I•ÑÕÉ¹Ìé•É¼½¸(€¨½µÁ±•Ñ”½ÕÑÁÕĞ½È€´Ä™½È¥¹Ù…±¥¥¹ÁÕĞ½ÍÑÉ•…´™…¥±ÕÉ”¸(€¨¼)¥¹Ğ¥¹™¥±ÑÉ…ÑÉ}ÁÉ½©•Ñ}¥¹™½}ÁÉ¥¹Ğ¡%1€©ÍÑÉ•…´°(€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€½¹ÍĞ%¹™¥±ÑÉ…ÑÉAÉ½©•Ñ%¹™¼€©¥¹™¼¤ì((¼¨¨(€¨I•ÑÕÉ¸Ñ¡”…¹½¹¥…°¡Õµ…¸µÉ•…‘…‰±”±…‰•°™½È„Í¡…É•‰Õ¥±ÁÉ½™¥±”¸(€¨(€¨…¹½¹¥…°ÁÉ½™¥±•Ì…É”•¹•É¥€°¹…Ñ¥Ù•€°µ…­•€°Í½ÕÉ•€…¹(€¨‘•Ù•±½Áµ•¹Ñ€¸U¹­¹½İ¸°9U10…¹•µÁÑäÁÉ½™¥±•Ì‘•±¥‰•É…Ñ•±äµ…ÀÑ¼Ñ¡”(€¨‘•Ù•±½Áµ•¹Ğ±…‰•°Í¼ÁÉ•Í•¹Ñ…Ñ¥½¸½‘”¹•Ù•È¥¹Ù•¹ÑÌ„Í•½¹ÁÉ½™¥±”(€¨Ù½…‰Õ±…Éä¸(€¨¼)½¹ÍĞ¡…È€©¥¹™¥±ÑÉ…ÑÉ}‰Õ¥±‘}ÁÉ½™¥±•}±…‰•°¡½¹ÍĞ¡…È€©ÁÉ½™¥±”¤ì((¼¨¨=Ù•É±…ÀµÍ…™”‰½Õ¹‘•½ÁäÑ¡…ĞÑÉ•…ÑÌ9U10Í½ÕÉ”…Ì•µÁÑä…¹…±İ…åÌ9U0µÑ•Éµ¥¹…Ñ•ÌÙ…±¥ÍÑ½É…”¸€¨¼)Ù½¥¥¹™¥±ÑÉ…ÑÉ}½Áå}ÍÑÉ¥¹œ¡¡…È€©‘•ÍÑ¥¹…Ñ¥½¸°Í¥é•}ĞÍ¥é”°(€€€€€€€€€€€€€€€€€€€€€€€€€€€½¹ÍĞ¡…È€©Í½ÕÉ”¤ì(¼¨¨QÉ¥´±•…‘¥¹œ½ÑÉ…¥±¥¹œµ±¥‰É…Éäİ¡¥Ñ•ÍÁ…”™É½´„µÕÑ…‰±”ÍÑÉ¥¹œ¥¸Á±…”¸€¨¼)Ù½¥¥¹™¥±ÑÉ…ÑÉ}ÑÉ¥´¡¡…È€©Ñ•áĞ¤ì(¼¨¨I•µ½Ù”ÑÉ…¥±¥¹œH½1‰åÑ•Ì½¹±ä°ÁÉ•Í•ÉÙ¥¹œ…±°½Ñ¡•Èİ¡¥Ñ•ÍÁ…”¸€¨¼)Ù½¥¥¹™¥±ÑÉ…ÑÉ}ÑÉ¥µ}±¥¹•}•¹¡¡…È€©Ñ•áĞ¤ì(¼¨¨9U10µÍ…™”•ÅÕ…±¥ÑäèÑİ¼9U10Á½¥¹Ñ•ÉÌ½µÁ…É”•ÅÕ…°ì9U10…¹Ñ•áĞ‘¼¹½Ğ¸€¨¼)‰½½°¥¹™¥±ÑÉ…ÑÉ}ÍÑÉ¥¹}•ÅÕ…°¡½¹ÍĞ¡…È€©±•™Ğ°½¹ÍĞ¡…È€©É¥¡Ğ¤ì(¼¨¨I•ÑÕÉ¸ÑÉÕ”İ¡•¸Ñ•áÑ€‰•¥¹Ìİ¥Ñ ÁÉ•™¥á€ì9U10¥¹ÁÕĞ¥Ì™…±Í”¸€¨¼)‰½½°¥¹™¥±ÑÉ…ÑÉ}ÍÑÉ¥¹}ÍÑ…ÉÑÍ}İ¥Ñ ¡½¹ÍĞ¡…È€©Ñ•áĞ°½¹ÍĞ¡…È€©ÁÉ•™¥à¤ì(¼¨¨I•ÑÕÉ¸ÑÉÕ”İ¡•¸Ñ•áÑ€•¹‘Ìİ¥Ñ ÍÕ™™¥á€ì9U10¥¹ÁÕĞ¥Ì™…±Í”¸€¨¼)‰½½°¥¹™¥±ÑÉ…ÑÉ}ÍÑÉ¥¹}•¹‘Í}İ¥Ñ ¡½¹ÍĞ¡…È€©Ñ•áĞ°½¹ÍĞ¡…È€©ÍÕ™™¥à¤ì((¼¨¨I•ÑÕÉ¸ÑÉÕ”½¹±ä™½ÈÑ¡”Í¥àM%$İ¡¥Ñ•ÍÁ…”‰åÑ•Ì¸€¨¼)‰½½°¥¹™¥±ÑÉ…ÑÉ}…Í¥¥}¥Í}ÍÁ…”¡Õ¹Í¥¹•¡…ÈÙ…±Õ”¤ì(¼¨¨I•ÑÕÉ¸ÑÉÕ”½¹±ä™½ÈM%$·|¶‰ËkºwµçXÛÛZ[œ×ØÚJÛÛœİÚ\ˆ
+^ÛÛœİÚ\ˆ
+›™YYJNÂ‚‹ÊŠˆİ[™\™Xš]“•‹LXHÙ™œÙ]˜\Ú\È›ÜˆH™]ÈİX›H\Úİ™X[Kˆ
+‹ÂˆÙYš[™HS‘’SU—Ñ“•ŒPMÓÑ‘”ÑUĞTÒTÈRS•ĞÊMMNNLÎLÍMŒÍÊB‚‹ÊŠ‚ˆ
+ˆZ^Û™H]H[ÈHXš]“•‹LXHİ™X[K‚ˆ
+‚ˆ
+ˆ\È\ÈHİX›K›Û‹XÜ\ÙÜ˜\XÈY[]KÜÚYÛ˜]\™H\Úˆ]]\İ›İ™Bˆ
+ˆ\ÙY›Üˆ]][XØ][Û‹Y™\œØ\šX[ÛÛ\Ú[Ûˆ™\Ú\İ[˜ÙHÜˆÙXÜ™]Ë‚ˆ
+‹ÂZ[İ[™š[˜]—Ù›ŒXMÛZ^Ø]JZ[İ\Ú[œÚYÛ™YÚ\ˆ˜[YJNÂ‹ÊŠ‚ˆ
+ˆZ^Û™H•S]\›Z[˜]Y]Hİš[™È[ÈHXš]“•‹LXHİ™X[K‚ˆ
+‚ˆ
+ˆH\›Z[˜][™È•S\È›İ[˜ÛYYˆ•S\È™X]Y\È[ˆ[\Hİš[™Ë‚ˆ
+‹ÂZ[İ[™š[˜]—Ù›ŒXMÛZ^İ^
+Z[İ\ÚÛÛœİÚ\ˆ
+^
+NÂ‹ÊŠ‚ˆ
+ˆZ^Û™HZ[˜[YH[ˆ^XÚ]]KY[™X[ˆ]HÜ™\ˆ[È“•‹LXK‚ˆ
+‚ˆ
+ˆ^XÚ]]HÜ™\ˆXZÙ\ÈH™\İ[İX›HXÜ›ÜÜÈÜİ\˜Ú]Xİ\™\Ë‚ˆ
+‹ÂZ[İ[™š[˜]—Ù›ŒXMÛZ^İMÛJZ[İ\ÚZ[İ˜[YJNÂ‚‹ÊŠ‚ˆ
+ˆ\œÙHHÛÛ\]H[œÚYÛ™Y[YÙ\ˆ[ˆ˜\ÙHÜˆ‹‹ŒÍ‹‚ˆ
+ˆİ\œ›İ[™[™ÈË[Xœ˜\HÚ]\ÜXÙH\ÈXØÙ\YÈZ]\ˆÚYÛˆ\È™Z™XİY‚ˆ
+ˆØ[\ˆİ]]\È[˜Ú[™ÙYÛˆŞ[^Ü˜[™ÙH˜Z[\™K‚ˆ
+‹Â˜›ÛÛ[™š[˜]—Ü\œÙWİM
+ÛÛœİÚ\ˆ
+^[œÚYÛ™Y[˜\ÙKˆZ[İ
+˜[YJNÂ‹ÊŠ‚ˆ
+ˆ\œÙHHÛÛ\]HÚYÛ™Y[YÙ\ˆ[ˆ˜\ÙHÜˆ‹‹ŒÍ‹‚ˆ
+ˆİ\œ›İ[™[™ÈË[Xœ˜\HÚ]\ÜXÙH[™[ˆÜ[Û˜[ÚYÛˆ\™HXØÙ\YˆØ[\‚ˆ
+ˆİ]]\È[˜Ú[™ÙYÛˆŞ[^Ü˜[™ÙH˜Z[\™K‚ˆ
+‹Â˜›ÛÛ[™š[˜]—Ü\œÙWÚM
+ÛÛœİÚ\ˆ
+^[œÚYÛ™Y[˜\ÙKˆ[İ
+˜[YJNÂ‹ÊŠˆ\œÙH[ˆ[œÚYÛ™Y[YÙ\ˆ[™™\]Z\™HH[˜Û\Ú]™HØ[\‹\İ\YY˜[™ÙKˆ
+‹Â˜›ÛÛ[™š[˜]—Ü\œÙWİMÜ˜[™ÙJÛÛœİÚ\ˆ
+^[œÚYÛ™Y[˜\ÙKˆZ[İZ[š[][KZ[İX^[][KˆZ[İ
+˜[YJNÂ‹ÊŠˆ\œÙHHÚYÛ™Y[YÙ\ˆ[™™\]Z\™HH[˜Û\Ú]™HØ[\‹\İ\YY˜[™ÙKˆ
+‹Â˜›ÛÛ[™š[˜]—Ü\œÙWÚMÜ˜[™ÙJÛÛœİÚ\ˆ
+^[œÚYÛ™Y[˜\ÙKˆ[İZ[š[][K[İX^[][Kˆ[İ
+˜[YJNÂ‚‹ÊŠ‚ˆ
+ˆ\œÙHÛ™HÛÛ\]Hš[š]HTĞÒRKYXÚ[X[˜[YH[™\[™[Ùˆ›ØÙ\ÜÈØØ[K‚ˆ
+‚ˆ
+ˆHÜ˜[[X\ˆXØÙ\Èİ\œ›İ[™[™ÈTĞÒRHÚ]\ÜXÙKÜ[Û˜[ÚYÛ‹[YÙ\ˆÜ‚ˆ
+ˆœ˜Xİ[Û˜[YÚ]È[™[ˆÜ[Û˜[XÚ[X[^Û™[ˆ˜S‹Ò[™ˆÜ[[™ÜËˆ
+ˆ^YXÚ[X[›Ø]Ë˜Z[[™È]Kİ™\™›İÈ[™[™\™›İÈÈ™\›È\™Bˆ
+ˆ™Z™XİYˆÛÛ™\œÚ[ÛˆÈQQQKMÍMš[˜\M\È\™›Ü›YYÚ]^Xİ[YÙ\‚ˆ
+ˆ\š]Y]XÈ[™›İ[™]Ë[™X\™\İY\Ë]ËY]™[ˆÙ[X[XÜÎÈ]Ù\È›İ\[™ˆ
+ˆÛˆ›ØÙ\ÜÈØØ[KÜİÛ™ÈİX›X™XÚ\Ú[ÛˆÜˆHXİ]™H›Ø][™Ë\Ú[ˆ
+ˆ›İ[™[™È[ÙKˆ[œ][™İ\È›İØ\YˆYÚ]È™^[Û™H™\™\Ù[][Û‹Bˆ
+ˆ\š]™Y›İ[™[™ÈİX\™\™HÛÛœİ[YY[™˜XÚÙYÚ]^XİİXÚŞHÙ[X[XÜË‚ˆ
+ˆØ[\ˆİ]]\È[˜Ú[™ÙYÛˆ˜Z[\™K‚ˆ
+‹Â˜›ÛÛ[™š[˜]—Ü\œÙWÙİX›JÛÛœİÚ\ˆ
+^İX›H
+˜[YJNÂ‹ÊŠˆ\œÙHHš[š]HXÚ[X[[™™\]Z\™HH[˜Û\Ú]™H›Û‹S˜Sˆ˜[™ÙKˆ
+‹Â˜›ÛÛ[™š[˜]—Ü\œÙWÙİX›WÜ˜[™ÙJÛÛœİÚ\ˆ
+^İX›HZ[š[][KˆİX›HX^[][KİX›H
+˜[YJNÂ‚‹ÊŠˆÛ[\Hš[š]HÜ™\™Y˜[™ÙNÈ[˜[YÓ˜Sˆ˜[™ÙH[œ]™]\›œÈ˜[YX[˜Ú[™ÙYˆ
+‹Â™İX›H[™š[˜]—ØÛ[\ÙİX›JİX›H˜[YKİX›HİÙ\‹İX›H\\ŠNÂ‹ÊŠˆÚXÚÙYZ[Y][ÛÈØ[\ˆİ]]\È[˜Ú[™ÙYÛˆİ™\™›İËÙ˜Z[\™Kˆ
+‹Â˜›ÛÛ[™š[˜]—İMØYØÚXÚÙY
+Z[İYZ[İšYÚˆZ[İ
+œ™\İ[
+NÂ‹ÊŠˆØ]\˜][™ÈZ[Y][Û‹ˆ
+‹ÂZ[İ[™š[˜]—İMØYÜØ]\˜][™ÊZ[İYZ[İšYÚ
+NÂ‹ÊŠˆØ]\˜][™ÈZ[][\XØ][Û‹ˆ
+‹ÂZ[İ[™š[˜]—İMÛ][\WÜØ]\˜][™ÊZ[İYZ[İšYÚ
+NÂ‹ÊŠˆ™]\›ˆ\ÈÚÛX\ÈH\˜Ù[YÙHÛ[\YÈ‹ŒLÈ™\›ÈÚÛHX\ÈÈˆ
+‹Â™İX›H[™š[˜]—Ü\˜Ù[İM
+Z[İ\Z[İÚÛJNÂ‹ÊŠ‚ˆ
+ˆØ[İ[]HH[H™]ÙY[ˆÛÈØ[\\ÈÙˆH[Û›İÛšXÈ[œÚYÛ™YÛİ[\‹‚ˆ
+‚ˆ
+ˆÛİ[\ˆ›Û˜XÚÈ™]\›œÈ˜[ÙKˆØ[\ˆİ]]\È[˜Ú[™ÙYÛˆ˜Z[\™HÛÈBˆ
+ˆÛXZ[‹\ÜXÚYšXÈ˜[˜XÚÈØ[ˆ™H\İX›\ÚY™Y›Ü™HØ[[™ÈÚ[ˆ™\]Z\™Y‚ˆ
+‹Â˜›ÛÛ[™š[˜]—İMØÛİ[\—Ù[JZ[İİ\œ™[Z[İ™]š[İ\ËˆZ[İ
+™[JNÂ‹ÊŠ‚ˆ
+ˆÛÛ™\H[Û›İÛšXÈ[œÚYÛ™YÛİ[\ˆ[H[ÈH˜]K‚ˆ
+ˆÛİ[\ˆ›Û˜XÚË[˜[YØØ[Kİ[YHÜˆ[ˆ[œ™\™\Ù[X›H™\İ[™]\›œÂˆ
+ˆ˜[ÙH[™Üš]\ÈŒÈH˜[Y˜]Xİ]]‚ˆ
+‹Â˜›ÛÛ[™š[˜]—İMØÛİ[\—Ü˜]JZ[İİ\œ™[Z[İ™]š[İ\ËˆÛ™ÈİX›H[š]×Ü\—ØÛİ[ˆİX›H[\ÙYÜÙXÛÛ™ËİX›H
+œ˜]JNÂ‚‹ÊŠ‚ˆ
+ˆ\HH˜[Y]YØØ[[™ÈÛXŞH[™™]\›ˆHØØ[Y˜[YKİ[š][™^‚ˆ
+ˆ›İİ]]È\™H™\]Z\™Y[™™[XZ[ˆ[˜Ú[™ÙYÛˆ˜[Y][Ûˆ˜Z[\™K‚ˆ
+‹Â˜›ÛÛ[™š[˜]—ÜØØ[WÜ]X[]JÛ™ÈİX›H˜[YKˆÛÛœİ[™š[˜]”ØØ[SÜ[ÛœÈ
+›Ü[ÛœËˆÚ^™Wİ[š]ØÛİ[Û™ÈİX›H
+œØØ[Yİ˜[YKˆÚ^™Wİ
+[š]Ú[™^
+NÂ‹ÊŠ‚ˆ
+ˆØØ[H[™™[™\ˆÛ™Hš[š]H]X[]H[ÈØ[\ˆİÜ˜YÙK‚ˆ
+ˆ˜[YİÜ˜YÙH\ÈÛX\™Y™Y›Ü™H›ØÙ\ÜÚ[™ÎÈ˜[ÙH™\ÜÈ[˜[YÛXŞKˆ
+ˆZ\ÜÚ[™È[š]ÈÜˆ[˜Ø][Û‹‚ˆ
+‹Â˜›ÛÛ[™š[˜]—Ù›Ü›X]ÜØØ[YÜ]X[]JÛ™ÈİX›H˜[YKˆÛÛœİÚ\ˆ
+˜ÛÛœİ
+[š]ËˆÚ^™Wİ[š]ØÛİ[ˆÛÛœİÚ\ˆ
+œİY™š^ˆÛÛœİ[™š[˜]”ØØ[SÜ[ÛœÈ
+›Ü[ÛœËˆÚ\ˆ
+˜Y™™\‹Ú^™WİY™™\—ÜÚ^™JNÂ‹ÊŠˆš[˜\K\ØØ[H]\È\Ú[™ÈHÛÛ\Xİ‹ÒĞ‹ÓP‹ÑĞ‹Õˆ›Ú™Xİ\Ü^HX™[Ëˆ
+‹Â˜Ú\ˆ
+š[™š[˜]—Ù›Ü›X]Ø]\ÊZ[İ]\ËÚ\ˆ
+˜Y™™\‹ˆÚ^™WİY™™\—ÜÚ^™JNÂ‹ÊŠˆš[˜\K\ØØ[HHš[š]H›Û‹[™YØ]]™H]H˜]NÈ[˜[YÛ™YØ]]™H[œ]X\ÈÈ™\›Ëˆ
+‹Â˜Ú\ˆ
+š[™š[˜]—Ù›Ü›X]Ü˜]JİX›H]\×Ü\—ÜÙXÛÛ™Ú\ˆ
+˜Y™™\‹ˆÚ^™WİY™™\—ÜÚ^™JNÂ‚ˆÚY™Yˆ×ØÜ\Ü\ÂŸBˆÙ[™Y‚‚ˆÙ[™Y‚

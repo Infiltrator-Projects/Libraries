@@ -101,3 +101,9 @@ The target contains the existing V2 host and an optional provider format variant
 An offline provider with a mutable volume UUID may expose the size-negotiated identity suffix. Obtain it with `ifs_fs_volume_identity_v2`. Supply exactly sixteen UUID bytes in display order and an exclusive writable target. A provider may accept sixteen zero bytes to clear the identity. An earlier V2 consumer can still use the complete original offline operation table.
 
 The optional format-profile suffix in `filesystem_format_choices_v2.h` enumerates provider-owned format variants, native geometry, display names, accepted request flags and expected probe results. Enumeration ends at `IFS_FS_END`. The default profile and its operation mask retain their V2 layout. Clients can request a read scan for defective allocation units only for choices that advertise `IFS_FS_FORMAT_SCAN_BAD_UNITS`.
+
+`IfsFsMetadataV2.mask` uses the `IFS_FS_METADATA_*` field-presence bits. A
+getter advertises only native fields it filled. A setter changes precisely the
+selected fields and rejects bits it does not understand. Times are signed Unix
+epoch nanoseconds at the interface and are range-checked when converted to a
+format with coarser or narrower native timestamps.
