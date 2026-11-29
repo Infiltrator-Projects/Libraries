@@ -25,7 +25,7 @@ but no profile is implied just because a common header compiled.
 
 The host supplies partition-relative bounded I/O, exact physical/logical
 sector geometry, allocation, durable barriers and optional service hooks
-in `IfsFsHostRuntimeV2`. The host obtains real exclusive unmounted
+in `IfsFsHostRuntimeV2`. Providers that cannot identify raw media without external geometry may consume a bounded, explicitly provider-scoped `options_data` descriptor via `ifs_fs_host_options_v2`. Consumers transport this data unchanged; only the named provider parses and validates it. An optional provider-scoped credential callback supplies existing or new secrets on demand via `ifs_fs_host_credential_v2`. No credentials are logged or returned by discovery. Both fields are size-negotiated V2 suffixes; shorter V2 hosts remain valid and do not supply these services. The host obtains real exclusive unmounted
 device ownership before writing: the descriptor flags alone never prove
 exclusivity. Every callback must guard bounds and mount lifetimes. The
 format must never be guessed, and no external formatter or userspace

@@ -53,6 +53,12 @@ static int random_bytes(void *ctx, void *out, uint32_t bytes)
     memset(out, 0xa5, bytes);
     return 0;
 }
+static int credential(void *ctx,const char *id,const char *scope,uint32_t purpose,void *out,uint32_t capacity,uint32_t *bytes)
+{
+    (void)ctx;assert(!strcmp(id,"fixture")&&!strcmp(scope,"/test")&&purpose==IFS_FS_CREDENTIAL_AUTH);
+    if(capacity<4)return -1;
+    memcpy(out,"TEST",4);*bytes=4;return 0;
+}
 static void run_sector(uint32_t sector, uint32_t maximum)
 {
     Media *m = calloc(1u,sizeof(*m));
@@ -148,6 +154,16 @@ static void run_sector(uint32_t sector, uint32_t maximum)
     m->fail_random=1;
     assert(ifs_fs_host_random_bytes_v2(&h,result,16u)==IFS_FS_IO_ERROR);
     assert(ifs_fs_host_random_bytes_v2(&h,NULL,1u)==IFS_FS_INVALID);
+    const void *options=NULL;uint32_t bytes=0;
+    h.options_format_id="fixture";h.options_data="geometry";h.options_bytes=8;h.credential=credential;
+    assert(ifs_fs_host_options_v2(&h,"fixture",&options,&bytes)==IFS_FS_OK&&bytes==8&&!memcmp(options,"geometry",8));
+    assert(ifs_fs_host_options_v2(&h,"other",&options,&bytes)==IFS_FS_NOT_FOUND&&!options&&!bytes);
+    assert(ifs_fs_host_credential_v2(&h,"fixture","/test",IFS_FS_CREDENTIAL_AUTH,result,16,&bytes)==IFS_FS_OK&&bytes==4&&!memcmp(result,"TEST",4));
+    h.options_bytes=IFS_FS_HOST_MAX_OPTIONS+1;assert(!ifs_fs_host_v2_valid(&h));h.options_bytes=8;
+    h.structure_bytes=IFS_FS_HOST_V2_CODEPAGE_BYTES;
+    assert(ifs_fs_host_v2_valid(&h));
+    assert(ifs_fs_host_options_v2(&h,"fixture",&options,&bytes)==IFS_FS_NOT_FOUND);
+    assert(ifs_fs_host_credential_v2(&h,"fixture","/test",IFS_FS_CREDENTIAL_AUTH,result,16,&bytes)==IFS_FS_ACCESS);
     free(m);
 }
 int main(void)

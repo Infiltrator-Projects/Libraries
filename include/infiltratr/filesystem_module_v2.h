@@ -119,6 +119,18 @@ typedef struct {
      * native formats that store legacy byte-encoded names without a codepage
      * identifier. Reject unsupported explicit encodings before any mutation. */
     uint32_t legacy_codepage;
+    /* Optional explicitly selected provider configuration, borrowed for
+     * the host/mount lifetime. Only the named provider interprets it.
+     * Never use this to infer an implicit disk format or bypass bounds. */
+    const char *options_format_id;
+    const void *options_data;
+    uint32_t options_bytes;
+    /* Optional provider-scoped secret exchange. The host must obtain the
+     * secret from an authorized user/credential source, never guess it.
+     * No secret is returned by discovery or included in logs. */
+    int (*credential)(void *, const char *format_id, const char *scope,
+                      uint32_t purpose, void *out, uint32_t capacity,
+                      uint32_t *bytes);
 } IfsFsHostRuntimeV2;
 
 /* V2 hosts advertise their available structure size; this prefix predates the
@@ -126,6 +138,11 @@ typedef struct {
 #define IFS_FS_HOST_V2_BASE_BYTES offsetof(IfsFsHostRuntimeV2, random_bytes)
 #define IFS_FS_HOST_V2_ENTROPY_BYTES offsetof(IfsFsHostRuntimeV2, legacy_codepage)
 #define IFS_FS_HOST_V2_CODEPAGE_BYTES (offsetof(IfsFsHostRuntimeV2, legacy_codepage)+sizeof(uint32_t))
+#define IFS_FS_HOST_V2_OPTIONS_BYTES (offsetof(IfsFsHostRuntimeV2, options_bytes)+sizeof(uint32_t))
+#define IFS_FS_HOST_V2_CREDENTIAL_BYTES (offsetof(IfsFsHostRuntimeV2, credential)+sizeof(((IfsFsHostRuntimeV2*)0)->credential))
+#define IFS_FS_HOST_MAX_OPTIONS 65536u
+#define IFS_FS_CREDENTIAL_AUTH 1u
+#define IFS_FS_CREDENTIAL_NEW 2u
 
 static inline uint32_t ifs_fs_host_legacy_codepage_v2(const IfsFsHostRuntimeV2 *h)
 {
@@ -173,7 +190,44 @@ static inline int ifs_fs_host_v2_valid(const IfsFsHostRuntimeV2 *h)
         (!h->create_lock || !h->destroy_lock || !h->lock || !h->unlock) :
         (h->create_lock || h->destroy_lock || h->lock || h->unlock))
         return 0;
+    if (h->structure_bytes >= IFS_FS_HOST_V2_OPTIONS_BYTES &&
+        (h->options_format_id || h->options_data || h->options_bytes) &&
+        (!ifs_fs_format_id_valid(h->options_format_id) || !h->options_data ||
+         !h->options_bytes || h->options_bytes > IFS_FS_HOST_MAX_OPTIONS))
+        return 0;
     return 1;
+}
+
+/* No format-specific parsing occurs in Common or in the caller. */
+static inline int ifs_fs_host_options_v2(const IfsFsHostRuntimeV2 *h,
+    const char *id, const void **data, uint32_t *bytes)
+{
+    if (!data || !bytes || !ifs_fs_format_id_valid(id)) return IFS_FS_INVALID;
+    *data=NULL; *bytes=0;
+    if (!ifs_fs_host_v2_valid(h)) return IFS_FS_INVALID;
+    if (h->structure_bytes < IFS_FS_HOST_V2_OPTIONS_BYTES ||
+        !h->options_format_id || !ifs_fs_format_id_equal(h->options_format_id,id))
+        return IFS_FS_NOT_FOUND;
+    *data=h->options_data; *bytes=h->options_bytes; return IFS_FS_OK;
+}
+static inline int ifs_fs_host_credential_v2(const IfsFsHostRuntimeV2 *h,
+    const char *id, const char *scope, uint32_t purpose, void *out,
+    uint32_t capacity, uint32_t *bytes)
+{
+    if (!bytes) return IFS_FS_INVALID;
+    *bytes=0;
+    if (!ifs_fs_host_v2_valid(h) || !ifs_fs_format_id_valid(id) || !scope ||
+        !out || !capacity || (purpose!=IFS_FS_CREDENTIAL_AUTH && purpose!=IFS_FS_CREDENTIAL_NEW))
+        return IFS_FS_INVALID;
+    if (h->structure_bytes < IFS_FS_HOST_V2_CREDENTIAL_BYTES || !h->credential)
+        return IFS_FS_ACCESS;
+    int rc=h->credential(h->context,id,scope,purpose,out,capacity,bytes);
+    if (rc || !*bytes || *bytes>capacity) {
+        volatile uint8_t *p=(volatile uint8_t*)out;
+        for (uint32_t i=0;i<capacity;i++) p[i]=0;
+        *bytes=0; return IFS_FS_ACCESS;
+    }
+    return IFS_FS_OK;
 }
 
 static inline int ifs_fs_host_random_bytes_v2(
