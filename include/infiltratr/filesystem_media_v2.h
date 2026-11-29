@@ -120,4 +120,37 @@ ifs_fs_volume_name_v2(const IfsFsModuleApiV2 *api)
     return n->name_abi==IFS_FS_GROUP_ABI_V2&&!n->name_reserved&&
            n->get_name&&n->set_name?n:NULL;
 }
+
+/* Optional native inode accounting and append. These are independent of
+ * name/UUID/offline-media support. Append resolves EOF and writes under
+ * one provider operation gate, not a racy stat followed by pwrite. */
+typedef struct {
+    IfsFsVolumeNameOpsV2 names;
+    uint32_t inode_abi, inode_reserved;
+    int (*inode_counts)(void *volume,uint64_t *total,uint64_t *available);
+} IfsFsVolumeInodeOpsV2;
+static inline const IfsFsVolumeInodeOpsV2 *
+ifs_fs_volume_inodes_v2(const IfsFsModuleApiV2 *api)
+{
+    const IfsFsGroupHeaderV2 *g=ifs_fs_group_v2(api,IFS_FS_GROUP_VOLUME);
+    if(!g||g->structure_bytes<sizeof(IfsFsVolumeInodeOpsV2)||
+       !(g->capabilities&IFS_FS_VOLUME_QUERY))return NULL;
+    const IfsFsVolumeInodeOpsV2 *p=(const IfsFsVolumeInodeOpsV2 *)g;
+    return p->inode_abi==IFS_FS_GROUP_ABI_V2&&!p->inode_reserved&&p->inode_counts?p:NULL;
+}
+typedef struct {
+    IfsFsHandlesV2 handles;
+    uint32_t append_abi,append_reserved;
+    int (*append)(void *volume,void *file,const void *source,uint32_t length,
+                  uint64_t *offset,uint32_t *written);
+} IfsFsHandleAppendOpsV2;
+static inline const IfsFsHandleAppendOpsV2 *
+ifs_fs_handle_append_v2(const IfsFsModuleApiV2 *api)
+{
+    const IfsFsGroupHeaderV2 *g=ifs_fs_group_v2(api,IFS_FS_GROUP_HANDLES);
+    if(!g||g->structure_bytes<sizeof(IfsFsHandleAppendOpsV2)||
+       !(g->capabilities&IFS_FS_HANDLE_WRITE))return NULL;
+    const IfsFsHandleAppendOpsV2 *p=(const IfsFsHandleAppendOpsV2 *)g;
+    return p->append_abi==IFS_FS_GROUP_ABI_V2&&!p->append_reserved&&p->append?p:NULL;
+}
 #endif
