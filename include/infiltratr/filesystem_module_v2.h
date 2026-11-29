@@ -14,6 +14,15 @@ extern "C" {
 #define IFS_FS_ENTRY_FILE 1u
 #define IFS_FS_ENTRY_DIRECTORY 2u
 #define IFS_FS_ENTRY_LINK 3u
+/* Special namespace objects own no ordinary file payload. Metadata
+ * carries native mode and optionally the device-number property.
+ * Consumers must not open, copy, or map them as regular files. */
+#define IFS_FS_ENTRY_CHAR_DEVICE 4u
+#define IFS_FS_ENTRY_BLOCK_DEVICE 5u
+#define IFS_FS_ENTRY_FIFO 6u
+#define IFS_FS_ENTRY_SOCKET 7u
+#define IFS_FS_DEVICE_PROPERTY "system.device"
+typedef struct { uint32_t major_number, minor_number; } IfsFsDeviceNumberV2;
 #define IFS_FS_OK 0
 #define IFS_FS_END 1
 #define IFS_FS_NOT_FOUND 2
