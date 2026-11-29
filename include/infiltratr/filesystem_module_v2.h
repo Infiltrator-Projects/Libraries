@@ -598,6 +598,12 @@ static inline int ifs_fs_format_profile_v2_valid(const IfsFsFormatProfileV2 *p)
 #define IFS_FS_DEFRAG_VERIFY   (UINT64_C(1) << 3)
 #define IFS_FS_DEFRAG_RECOVER  (UINT64_C(1) << 4)
 #define IFS_FS_DEFRAG_ALL      ((UINT64_C(1) << 5) - 1u)
+/* A hole is a logical zero range without physical storage. Its
+ * physical_offset must be zero and must never be used for device I/O.
+ * Extent pages cover the logical file in order; only non-hole extents
+ * participate in physical fragmentation and allocation accounting.
+ * Older consumers must reject unknown flags, not treat holes as blocks. */
+#define IFS_FS_EXTENT_HOLE (UINT32_C(1) << 0)
 typedef struct {
     uint64_t logical_offset, physical_offset, length;
     uint32_t flags, reserved;
