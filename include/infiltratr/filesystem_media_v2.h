@@ -97,4 +97,27 @@ ifs_fs_volume_identity_v2(const IfsFsModuleApiV2 *api)
     const IfsFsVolumeIdentityOpsV2 *identity = (const IfsFsVolumeIdentityOpsV2 *)media;
     return identity->set_uuid ? identity : NULL;
 }
+
+/* A filesystem name is not necessarily its volume label or UUID. This
+ * mounted-volume suffix is independent of offline media/UUID support;
+ * providers without those operations leave their preceding slots zero.
+ * Existing V2 consumers continue to read the unchanged volume prefix. */
+typedef struct {
+    IfsFsVolumeIdentityOpsV2 identity;
+    uint32_t name_abi, name_reserved;
+    int (*get_name)(void *volume, char *, uint32_t capacity, uint32_t *bytes);
+    int (*set_name)(void *volume, const char *);
+} IfsFsVolumeNameOpsV2;
+static inline const IfsFsVolumeNameOpsV2 *
+ifs_fs_volume_name_v2(const IfsFsModuleApiV2 *api)
+{
+    const IfsFsGroupHeaderV2 *g=ifs_fs_group_v2(api,IFS_FS_GROUP_VOLUME);
+    if(!g||g->structure_bytes<sizeof(IfsFsVolumeNameOpsV2)||
+       !(g->capabilities&IFS_FS_VOLUME_QUERY))return NULL;
+    const IfsFsCoreOpsV2 *core=(const IfsFsCoreOpsV2 *)ifs_fs_group_v2(api,IFS_FS_GROUP_CORE);
+    if(!core||!(core->header.capabilities&IFS_FS_CORE_MOUNT)||!core->mount||!core->unmount)return NULL;
+    const IfsFsVolumeNameOpsV2 *n=(const IfsFsVolumeNameOpsV2 *)g;
+    return n->name_abi==IFS_FS_GROUP_ABI_V2&&!n->name_reserved&&
+           n->get_name&&n->set_name?n:NULL;
+}
 #endif

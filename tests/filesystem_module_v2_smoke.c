@@ -178,8 +178,46 @@ static void option_extension_test(void)
     assert(!ifs_fs_format_options_v2(&api));
 }
 
+
+static IfsFsVolumeNameOpsV2 name_extension;
+static const IfsFsGroupHeaderV2 *name_query(uint32_t id,uint32_t min,uint32_t max)
+{
+    if(min>2u||max<2u)return NULL;
+    if(id==IFS_FS_GROUP_VOLUME)return &name_extension.identity.media.volume.header;
+    if(id==IFS_FS_GROUP_CORE)return &core.header;
+    return NULL;
+}
+static int name_get_fixture(void *v,char *p,uint32_t cap,uint32_t *n)
+{(void)v;(void)p;(void)cap;(void)n;return IFS_FS_UNSUPPORTED;}
+static int name_set_fixture(void *v,const char *p)
+{(void)v;(void)p;return IFS_FS_UNSUPPORTED;}
+static void name_extension_test(void)
+{
+    IfsFsModuleApiV2 api={2,sizeof(api),"fat12",IFS_FS_PROFILE_HOSTED,
+        IFS_FS_GROUP_BIT(IFS_FS_GROUP_CORE)|IFS_FS_GROUP_BIT(IFS_FS_GROUP_VOLUME),name_query};
+    IfsFsCoreOpsV2 saved=core;
+    name_extension.identity.media.volume=volume;
+    assert(!ifs_fs_volume_name_v2(&api));
+    name_extension.identity.media.volume.header.structure_bytes=sizeof(name_extension);
+    name_extension.identity.media.volume.header.capabilities|=IFS_FS_VOLUME_QUERY;
+    name_extension.identity.media.volume.query=mounted_volume_query;
+    core.header.capabilities|=IFS_FS_CORE_MOUNT;
+    core.mount=mock_mount;core.unmount=orphan_unmount;
+    name_extension.name_abi=2;
+    name_extension.get_name=name_get_fixture;
+    assert(!ifs_fs_volume_name_v2(&api));
+    name_extension.set_name=name_set_fixture;
+    assert(ifs_fs_volume_name_v2(&api)==&name_extension);
+    assert(ifs_fs_api_v2_valid(&api,"fat12"));
+    assert(!ifs_fs_volume_media_v2(&api));
+    name_extension.name_reserved=1;
+    assert(!ifs_fs_volume_name_v2(&api));
+    core=saved;
+}
+
 int main(void) {
     media_extension_test();
+    name_extension_test();
     option_extension_test();
     IfsFsModuleApiV2 api={
         .abi_version=IFS_FS_COMMON_ABI_V2,
