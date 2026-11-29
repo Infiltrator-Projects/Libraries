@@ -126,8 +126,23 @@ static void run_sector(uint32_t sector, uint32_t maximum)
     memcpy(prefix, &h, IFS_FS_HOST_V2_BASE_BYTES);
     assert(ifs_fs_host_v2_valid(prefix));
     assert(ifs_fs_host_random_bytes_v2(prefix,result,16u)==IFS_FS_UNSUPPORTED);
+    assert(ifs_fs_host_legacy_codepage_v2(prefix)==0u);
     free(prefix);
-    h.structure_bytes=sizeof(h); h.random_bytes=random_bytes;
+    h.structure_bytes=sizeof(h); h.random_bytes=random_bytes;h.legacy_codepage=850u;
+    assert(ifs_fs_host_legacy_codepage_v2(&h)==850u);
+    assert(ifs_fs_host_random_bytes_v2(&h,result,16u)==IFS_FS_OK);
+    /* The entropy-only host precedes the encoding suffix. It must retain
+     * its original callback support without reading beyond its allocation. */
+    volatile size_t entropy_bytes=IFS_FS_HOST_V2_ENTROPY_BYTES;
+    IfsFsHostRuntimeV2 *entropy=malloc(entropy_bytes);
+    assert(entropy);
+    h.structure_bytes=(uint32_t)entropy_bytes;
+    memcpy(entropy,&h,entropy_bytes);
+    assert(ifs_fs_host_v2_valid(entropy));
+    assert(ifs_fs_host_legacy_codepage_v2(entropy)==0u);
+    assert(ifs_fs_host_random_bytes_v2(entropy,result,16u)==IFS_FS_OK);
+    free(entropy);
+    h.structure_bytes=sizeof(h);
     assert(ifs_fs_host_random_bytes_v2(&h,result,16u)==IFS_FS_OK);
     for (i=0;i<16u;++i) assert(result[i]==0xa5);
     m->fail_random=1;

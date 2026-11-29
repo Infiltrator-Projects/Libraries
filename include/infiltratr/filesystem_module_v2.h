@@ -113,11 +113,25 @@ typedef struct {
     /* Optional entropy supplied by the host. The callback must provide all
      * requested bytes or fail; callers must not invent substitute entropy. */
     int (*random_bytes)(void *, void *, uint32_t bytes);
+    /* Optional legacy on-media character encoding, expressed as a numeric
+     * IBM/Microsoft code page. Zero or absent requests the provider default.
+     * All Common paths and returned names remain UTF-8; this affects only
+     * native formats that store legacy byte-encoded names without a codepage
+     * identifier. Reject unsupported explicit encodings before any mutation. */
+    uint32_t legacy_codepage;
 } IfsFsHostRuntimeV2;
 
 /* V2 hosts advertise their available structure size; this prefix predates the
  * optional entropy member. Consumers must check size before accessing it. */
 #define IFS_FS_HOST_V2_BASE_BYTES offsetof(IfsFsHostRuntimeV2, random_bytes)
+#define IFS_FS_HOST_V2_ENTROPY_BYTES offsetof(IfsFsHostRuntimeV2, legacy_codepage)
+#define IFS_FS_HOST_V2_CODEPAGE_BYTES (offsetof(IfsFsHostRuntimeV2, legacy_codepage)+sizeof(uint32_t))
+
+static inline uint32_t ifs_fs_host_legacy_codepage_v2(const IfsFsHostRuntimeV2 *h)
+{
+    return h && h->structure_bytes>=IFS_FS_HOST_V2_CODEPAGE_BYTES?
+        h->legacy_codepage:0u;
+}
 
 /* A filesystem must not trust an asserted exclusivity flag without the
  * privileged host actually obtaining an unmounted, exclusive device lease.
@@ -168,7 +182,7 @@ static inline int ifs_fs_host_random_bytes_v2(
     if (!ifs_fs_host_v2_valid(host) || (!destination && bytes))
         return IFS_FS_INVALID;
     if (!bytes) return IFS_FS_OK;
-    if (host->structure_bytes < sizeof(*host) || !host->random_bytes)
+    if (host->structure_bytes < IFS_FS_HOST_V2_ENTROPY_BYTES || !host->random_bytes)
         return IFS_FS_UNSUPPORTED;
     return host->random_bytes(host->context, destination, bytes) == 0 ?
         IFS_FS_OK : IFS_FS_IO_ERROR;
