@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include <infiltratr/filesystem_media_v2.h>
 #include <infiltratr/filesystem_module_v2.h>
+#include <infiltratr/filesystem_format_choices_v2.h>
 #include <assert.h>
 #include <string.h>
 
@@ -142,8 +143,44 @@ static void media_extension_test(void)
     media_extension.media_reserved=1;
     assert(!ifs_fs_volume_media_v2(&module));
 }
+
+static IfsFsFormatOptionsOpsV2 option_fixture;
+static const IfsFsGroupHeaderV2 *option_query(uint32_t id,uint32_t min,uint32_t max)
+{
+    if(min>2u||max<2u)return NULL;
+    if(id==IFS_FS_GROUP_FORMAT_PROFILE)return &option_fixture.choices.base.header;
+    if(id==IFS_FS_GROUP_VOLUME)return &volume.header;
+    if(id==IFS_FS_GROUP_CORE)return &core.header;
+    return NULL;
+}
+static int option_choice(uint32_t i,IfsFsFormatChoiceV2 *c)
+{(void)i;(void)c;return IFS_FS_END;}
+static int option_format(const IfsFsHostRuntimeV2 *h,const IfsFsFormatRequestV2 *r)
+{(void)h;(void)r;return IFS_FS_UNSUPPORTED;}
+static void option_extension_test(void)
+{
+    IfsFsModuleApiV2 api={IFS_FS_COMMON_ABI_V2,sizeof(api),"fat12",
+        IFS_FS_PROFILE_HOSTED,IFS_FS_GROUP_BIT(IFS_FS_GROUP_CORE)|
+        IFS_FS_GROUP_BIT(IFS_FS_GROUP_VOLUME)|IFS_FS_GROUP_BIT(IFS_FS_GROUP_FORMAT_PROFILE),option_query};
+    option_fixture.choices.base=profile_ops;
+    assert(!ifs_fs_format_options_v2(&api));
+    option_fixture.choices.base.header.structure_bytes=sizeof(IfsFsFormatChoicesOpsV2);
+    option_fixture.choices.get_choice=option_choice;
+    assert(ifs_fs_format_choices_v2(&api)&&!ifs_fs_format_options_v2(&api));
+    option_fixture.choices.base.header.structure_bytes=sizeof(option_fixture);
+    option_fixture.options_abi=IFS_FS_GROUP_ABI_V2;
+    option_fixture.supported_options=IFS_FS_FORMAT_OPTION_ALL;
+    assert(!ifs_fs_format_options_v2(&api));
+    option_fixture.format_options=option_format;
+    assert(ifs_fs_format_options_v2(&api)==&option_fixture);
+    assert(ifs_fs_api_v2_valid(&api,"fat12"));
+    option_fixture.supported_options=UINT32_MAX;
+    assert(!ifs_fs_format_options_v2(&api));
+}
+
 int main(void) {
     media_extension_test();
+    option_extension_test();
     IfsFsModuleApiV2 api={
         .abi_version=IFS_FS_COMMON_ABI_V2,
         .structure_bytes=sizeof(IfsFsModuleApiV2),

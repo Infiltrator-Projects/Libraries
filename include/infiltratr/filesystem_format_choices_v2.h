@@ -46,4 +46,37 @@ static inline int ifs_fs_format_choice_v2_valid(const IfsFsFormatChoiceV2 *choic
     }
     return 0;
 }
+
+/* Optional native formatter inputs which cannot be encoded in a label or
+ * an enumerated variant. A zero inode_count selects the provider default;
+ * NULL filesystem_name selects its default. Name and label are independent.
+ * All nondefault options must be advertised by the provider. Providers reject
+ * unsupported values before altering the target. The existing choices
+ * prefix and VOLUME.format remain unchanged. */
+#define IFS_FS_FORMAT_OPTION_INODE_COUNT (UINT32_C(1) << 0)
+#define IFS_FS_FORMAT_OPTION_FILESYSTEM_NAME (UINT32_C(1) << 1)
+#define IFS_FS_FORMAT_OPTION_ALL ((UINT32_C(1) << 2) - 1u)
+typedef struct {
+    uint32_t structure_bytes, variant, flags, inode_count;
+    const char *label, *filesystem_name;
+} IfsFsFormatRequestV2;
+typedef struct {
+    IfsFsFormatChoicesOpsV2 choices;
+    uint32_t options_abi, supported_options;
+    int (*format_options)(const IfsFsHostRuntimeV2 *, const IfsFsFormatRequestV2 *);
+} IfsFsFormatOptionsOpsV2;
+static inline const IfsFsFormatOptionsOpsV2 *
+ifs_fs_format_options_v2(const IfsFsModuleApiV2 *api)
+{
+    const IfsFsFormatChoicesOpsV2 *choices=ifs_fs_format_choices_v2(api);
+    if(!choices || choices->base.header.structure_bytes<sizeof(IfsFsFormatOptionsOpsV2))
+        return NULL;
+    const IfsFsFormatOptionsOpsV2 *p=(const IfsFsFormatOptionsOpsV2 *)choices;
+    const IfsFsVolumeOpsV2 *volume=(const IfsFsVolumeOpsV2 *)ifs_fs_group_v2(api,IFS_FS_GROUP_VOLUME);
+    if(!volume || !(volume->header.capabilities&IFS_FS_VOLUME_FORMAT) ||
+       !volume->format || p->options_abi!=IFS_FS_GROUP_ABI_V2 ||
+       !p->supported_options || (p->supported_options&~IFS_FS_FORMAT_OPTION_ALL) ||
+       !p->format_options)return NULL;
+    return p;
+}
 #endif

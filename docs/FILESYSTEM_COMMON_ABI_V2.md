@@ -107,3 +107,7 @@ getter advertises only native fields it filled. A setter changes precisely the
 selected fields and rejects bits it does not understand. Times are signed Unix
 epoch nanoseconds at the interface and are range-checked when converted to a
 format with coarser or narrower native timestamps.
+
+### Optional native format parameters
+
+`ifs_fs_format_options_v2` negotiates a size-checked extension of the existing format-choice table. The provider advertises support for an explicit inode count and/or a native filesystem name independent of the volume label. `IfsFsFormatRequestV2` retains the variant and flags; zero count or NULL name selects defaults. Invalid or unsupported parameters must fail before any media write. The original V2 volume formatter and format-choice prefix remain unchanged, so earlier providers and consumers continue to interoperate. No format-specific flag packing is required.
