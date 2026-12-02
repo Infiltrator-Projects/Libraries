@@ -97,9 +97,11 @@ static inline int ifs_fs_format_id_equal(const char *a, const char *b)
 #define IFS_FS_HOST_CLOCK       (UINT64_C(1) << 5)
 #define IFS_FS_HOST_CANCEL      (UINT64_C(1) << 6)
 #define IFS_FS_HOST_LOG         (UINT64_C(1) << 7)
-#define IFS_FS_HOST_ALL ((UINT64_C(1) << 8) - 1u)
+#define IFS_FS_HOST_MEMBERS     (UINT64_C(1) << 8)
+#define IFS_FS_HOST_ALL ((UINT64_C(1) << 9) - 1u)
 
-typedef struct {
+typedef struct IfsFsHostRuntimeV2 IfsFsHostRuntimeV2;
+struct IfsFsHostRuntimeV2 {
     uint32_t abi_version, structure_bytes;
     uint64_t capabilities, volume_bytes;
     uint32_t logical_sector_bytes, physical_sector_bytes, maximum_transfer_bytes;
@@ -140,7 +142,17 @@ typedef struct {
     int (*credential)(void *, const char *format_id, const char *scope,
                       uint32_t purpose, void *out, uint32_t capacity,
                       uint32_t *bytes);
-} IfsFsHostRuntimeV2;
+    /* A multi-device filesystem may request only a member whose native
+     * filesystem identity, device identifier and device UUID it already
+     * obtained from authenticated metadata. The host independently resolves
+     * and leases that partition, returning another complete partition-relative
+     * runtime. The provider must close every successful member exactly once. */
+    uint32_t member_count;
+    uint32_t member_reserved;
+    int (*open_member)(void *, const uint8_t filesystem_id[16], uint64_t device_id,
+                       const uint8_t device_uuid[16], IfsFsHostRuntimeV2 *member);
+    void (*close_member)(void *, IfsFsHostRuntimeV2 *member);
+};
 
 /* V2 hosts advertise their available structure size; this prefix predates the
  * optional entropy member. Consumers must check size before accessing it. */
@@ -149,6 +161,7 @@ typedef struct {
 #define IFS_FS_HOST_V2_CODEPAGE_BYTES (offsetof(IfsFsHostRuntimeV2, legacy_codepage)+sizeof(uint32_t))
 #define IFS_FS_HOST_V2_OPTIONS_BYTES (offsetof(IfsFsHostRuntimeV2, options_bytes)+sizeof(uint32_t))
 #define IFS_FS_HOST_V2_CREDENTIAL_BYTES (offsetof(IfsFsHostRuntimeV2, credential)+sizeof(((IfsFsHostRuntimeV2*)0)->credential))
+#define IFS_FS_HOST_V2_MEMBERS_BYTES (offsetof(IfsFsHostRuntimeV2, close_member)+sizeof(((IfsFsHostRuntimeV2*)0)->close_member))
 #define IFS_FS_HOST_MAX_OPTIONS 65536u
 #define IFS_FS_CREDENTIAL_AUTH 1u
 #define IFS_FS_CREDENTIAL_NEW 2u
@@ -198,6 +211,12 @@ static inline int ifs_fs_host_v2_valid(const IfsFsHostRuntimeV2 *h)
     if ((h->capabilities & IFS_FS_HOST_LOCKS) ?
         (!h->create_lock || !h->destroy_lock || !h->lock || !h->unlock) :
         (h->create_lock || h->destroy_lock || h->lock || h->unlock))
+        return 0;
+    if ((h->capabilities & IFS_FS_HOST_MEMBERS) ?
+        (h->structure_bytes < IFS_FS_HOST_V2_MEMBERS_BYTES || h->member_count < 2u ||
+         h->member_reserved || !h->open_member || !h->close_member) :
+        (h->structure_bytes >= IFS_FS_HOST_V2_MEMBERS_BYTES &&
+         (h->member_count || h->member_reserved || h->open_member || h->close_member)))
         return 0;
     if (h->structure_bytes >= IFS_FS_HOST_V2_OPTIONS_BYTES &&
         (h->options_format_id || h->options_data || h->options_bytes) &&
