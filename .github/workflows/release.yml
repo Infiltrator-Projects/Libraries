@@ -56,7 +56,7 @@ jobs:
           (cd release && sha256sum "$source" > SHA256SUMS.txt)
           notes="$RUNNER_TEMP/release-notes.md"
           git log -1 --format=%B "$head_commit" > "$notes"
-          state=$(gh release view "$tag" --json isDraft,targetCommitish --jq '[.isDraft,.targetCommitish] | @tsv' 2>/dev/null || true)
+          state=$(gh release view "$tag" --json isDraft,targetCommitish --template '{{printf "%t\t%s" .isDraft .targetCommitish}}' 2>/dev/null || true)
           if [[ -z "$state" ]]; then
             gh release create "$tag" --target "$head_commit" --draft \
               --title "Libraries $version" --notes-file "$notes"

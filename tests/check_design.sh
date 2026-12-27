@@ -6,10 +6,22 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 json="$root/design/infiltrator-design-v1.json"
 css="$root/design/infiltrator-web-v1.css"
 
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+"${CXX:-c++}" -std=c++17 "$root/tests/design_fields.cpp" -o "$work/design-fields"
+"$work/design-fields" "$json" > "$work/fields"
+declare -A fields=()
+while IFS= read -r -d '' key && IFS= read -r -d '' value; do
+  fields[$key]=$value
+done < "$work/fields"
+design_value() {
+  printf '%s\n' "${fields[$1]:?Missing design value $1}"
+}
+
 check_string() {
   local json_path=$1 css_name=$2 suffix=${3-}
   local value
-  value=$(jq -er "$json_path" "$json")
+  value=$(design_value "$json_path")
   grep -Fq -- "$css_name$value$suffix" "$css"
 }
 
@@ -25,13 +37,13 @@ legacy_keys=(background panel card surface input border text title muted subtle
 theme_keys=("${legacy_keys[@]}" operation card_hover surface_hover operation_hover equals_hover titlebar connection connection_border heading summary kicker detail_label note status_border accent_foreground accent_hover selected_summary warning_muted warning_border success_border)
 
 for key in "${legacy_keys[@]}"; do
-  test "$(jq -er ".palette.$key" "$json")" = "$(jq -er ".theme.palettes.night.$key" "$json")"
+  test "$(design_value ".palette.$key")" = "$(design_value ".theme.palettes.night.$key")"
 done
 
 for mode in night day; do
   for key in "${theme_keys[@]}"; do
     css_key=${key//_/-}
-    value=$(jq -er ".theme.palettes.$mode.$key" "$json")
+    value=$(design_value ".theme.palettes.$mode.$key")
     grep -Fq -- "--infiltratr-$css_key: $value;" "$css"
   done
 done
@@ -49,7 +61,7 @@ done
 
 for mode in day night; do
   for key in "${theme_keys[@]}"; do
-    value=$(jq -er ".theme.palettes.$mode.$key" "$json")
+    value=$(design_value ".theme.palettes.$mode.$key")
     hex=${value#\#}
     field=${key}_rgb
     grep -Fq -- ".$field = 0x${hex}U" "$root/src/design.c"
@@ -59,23 +71,23 @@ grep -Fq 'INFILTRATR_THEME_SYSTEM' "$root/include/infiltratr/design.h"
 
 for key in small_radius control_radius card_radius panel_radius compact_spacing \
   control_spacing section_spacing content_padding screen_padding; do
-  value=$(jq -er ".metrics.$key" "$json")
+  value=$(design_value ".metrics.$key")
   grep -Fq -- ".$key = ${value}U" "$root/src/design.c"
 done
 
-ui_family=$(jq -er '.typography.ui_family' "$json")
-brand_family=$(jq -er '.typography.brand_family' "$json")
+ui_family=$(design_value '.typography.ui_family')
+brand_family=$(design_value '.typography.brand_family')
 grep -Fq -- ".ui_family = \"$ui_family\"" "$root/src/design.c"
 grep -Fq -- ".brand_family = \"$brand_family\"" "$root/src/design.c"
 
 assets="$root/cmake/InfiltratrTypographyAssets.cmake"
-source_commit=$(jq -er '.typography.assets.source_commit' "$json")
-archive_sha=$(jq -er '.typography.assets.archive_sha256' "$json")
+source_commit=$(design_value '.typography.assets.source_commit')
+archive_sha=$(design_value '.typography.assets.archive_sha256')
 grep -Fq -- "\"$source_commit\"" "$assets"
 grep -Fq -- "\"$archive_sha\"" "$assets"
 for role in brand_regular ui_bold ui_regular; do
-  filename=$(jq -er ".typography.font_files.$role" "$json")
-  sha=$(jq -er ".typography.assets.file_sha256.$role" "$json")
+  filename=$(design_value ".typography.font_files.$role")
+  sha=$(design_value ".typography.assets.file_sha256.$role")
   grep -Fq -- "\"$filename\"" "$assets"
   grep -Fq -- "\"$sha\"" "$assets"
 done
@@ -93,8 +105,8 @@ grep -Fq '90-infiltrator-native-fonts.conf' "$font_bootstrap"
 grep -Fq "$source_commit" "$font_bootstrap"
 grep -Fq "$archive_sha" "$font_bootstrap"
 for role in brand_regular ui_bold ui_regular; do
-  filename=$(jq -er ".typography.font_files.$role" "$json")
-  sha=$(jq -er ".typography.assets.file_sha256.$role" "$json")
+  filename=$(design_value ".typography.font_files.$role")
+  sha=$(design_value ".typography.assets.file_sha256.$role")
   grep -Fq "$filename" "$font_bootstrap"
   grep -Fq "$sha" "$font_bootstrap"
 done
