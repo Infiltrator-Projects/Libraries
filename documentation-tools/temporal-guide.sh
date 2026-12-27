@@ -6,38 +6,57 @@ kind=${1:?Resource kind required}
 output=${2:?PDF destination required}
 root=${3:?Provider root required}
 case "$kind" in clock|calendar) ;; *) exit 2;; esac
-for cmd in jq iconv fold ps2pdf; do command -v "$cmd" >/dev/null || { echo "Missing documentation prerequisite: $cmd" >&2; exit 1; }; done
+for cmd in python3 iconv fold ps2pdf; do command -v "$cmd" >/dev/null || { echo "Missing documentation prerequisite: $cmd" >&2; exit 1; }; done
 cd "$root"
-id=$(jq -er '.id | strings | select(length>0)' SOURCE-MANIFEST.json)
-name=$(jq -er '.name | strings | select(length>0)' SOURCE-MANIFEST.json)
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
-source=docs/GUIDE.json
-[[ -f $source ]] || { echo 'Missing canonical docs/GUIDE.json' >&2; exit 1; }
-jq -e '(.title | type == "string" and length > 0) and (.intro | type == "string" and length > 0) and (.limits | type == "string" and length > 0) and (.example | type == "string" and length > 0) and (.history | type == "string" and length > 0) and (((.sources // []) | length > 0) or ((.source // "") | length > 0))' "$source" >/dev/null
-name=$(jq -er '.title' "$source")
-# Preserve provider-specific data, not the old presentation-only labels. A
-# section appears once in the PDF; exact duplicate paragraphs are suppressed.
-jq -r '
-  def item($h;$v): if ($v|type)=="string" and ($v|length)>0 then {h:$h,v:$v} else empty end;
-  def lines($h;$v): if ($v|type)=="array" then $v[] | item($h;.) else empty end;
-  [item("Overview";.intro), item("Model at a glance";.summary),
-   item("Origin and epoch";.origin), item("Origin and epoch";.epoch),
-   item("Structure";.structure), item("Year and leap rule";.year_rule),
-   item("Structure";.caption_detail),
-   item("Cycle note";.diagram_caption),
-   (.steps[]? | item(.heading;.text)),
-   (if (.sections|type)=="array" and (.sections|length)>0 then
-       item("@grid";"sections")
-    elif (.month_names|type)=="array" and (.month_names|length)>0 then
-       item("@grid";"month_names")
-    else empty end),
-   item("Additional days";.extra_days), item("Calendar rules";.pattern_note),
-   item("Additional details";.after_note), item("Worked example";.example),
-   item("History";.history), item("Implemented model";.model), item("Limits";.limits),
-   (if (.source|type)=="string" then .source|split("\n")[]|item("Sources";.) else empty end),
-   lines("Sources";.sources)]
-  | reduce .[] as $x ([]; if any(.[]; .v == $x.v) then . else . + [$x] end)
-  | .[] | [.h, (.v|gsub("[\t\r\n]+";" "))] | @tsv' "$source" > "$work/sections"
+# Document editing only. Neither package profile runs this renderer.
+python3 - "$work" <<'PY'
+import json, re, sys
+from pathlib import Path
+folder=Path(sys.argv[1])
+data=json.loads(Path("docs/GUIDE.json").read_text(encoding="utf-8"))
+manifest=json.loads(Path("SOURCE-MANIFEST.json").read_text(encoding="utf-8"))
+for key in ["title","intro","limits","example","history"]:
+    if not isinstance(data.get(key),str) or not data[key]:
+        raise ValueError("Invalid document field "+key)
+if not data.get("sources") and not data.get("source"):
+    raise ValueError("Missing sources")
+(folder/"id").write_text(manifest["id"])
+(folder/"title").write_text(data["title"])
+parts=[]
+seen=set()
+def cell(value):
+    return re.sub(r"[\t\r\n]+", " ", str(value))
+def add(heading, value):
+    if not isinstance(value,str) or not value or value in seen:
+        return
+    seen.add(value)
+    parts.append(cell(heading)+"\t"+cell(value)+"\n")
+for heading,key in [
+  ("Overview","intro"),("Model at a glance","summary"),("Origin and epoch","origin"),
+  ("Origin and epoch","epoch"),("Structure","structure"),("Year and leap rule","year_rule"),
+  ("Structure","caption_detail"),("Cycle note","diagram_caption")]:
+    add(heading,data.get(key))
+for item in data.get("steps",[]):
+    add(item["heading"],item["text"])
+grid=[]
+if data.get("sections"):
+    add("@grid","sections")
+    grid=[(s["name"],s["days"]) for s in data["sections"]]
+elif data.get("month_names"):
+    add("@grid","month_names")
+    grid=list(zip(data["month_names"],range(1,len(data["month_names"])+1)))
+(folder/"grid").write_text("".join(cell(n)+"\t"+cell(v)+"\n" for n,v in grid))
+for heading,key in [("Additional days","extra_days"),("Calendar rules","pattern_note"),
+    ("Additional details","after_note"),("Worked example","example"),("History","history"),
+    ("Implemented model","model"),("Limits","limits")]:
+    add(heading,data.get(key))
+for value in data.get("source","").splitlines()+data.get("sources",[]):
+    add("Sources",value)
+(folder/"sections").write_text("".join(parts))
+PY
+name=$(<"$work/title")
+id=$(<"$work/id")
 ps="$work/guide.ps"
 cat > "$ps" <<'PS'
 %!PS-Adobe-3.0
@@ -96,10 +115,8 @@ period_grid(){
     local mode=$1 title name value cell col x row_y n=0
     if [[ $mode == sections ]]; then
         title='Period or cycle'
-        jq -er '.sections[] | [(.name|strings), (.days|tostring)] | @tsv' "$source" > "$work/grid"
     else
         title='Month sequence'
-        jq -er '.month_names | to_entries[] | [(.value|strings), ((.key+1)|tostring)] | @tsv' "$source" > "$work/grid"
     fi
     if ((y<175)); then startpage; fi
     heading "$title"

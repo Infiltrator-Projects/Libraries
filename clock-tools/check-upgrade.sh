@@ -4,8 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 ((EUID==0)) || { echo 'Needs root for isolated dpkg ownership check' >&2;exit 1; }
 package_file=$(realpath "${1:?Package required}")
-repository=$(jq -r '.repository' SOURCE-MANIFEST.json)
-name=$(jq -r '.name' SOURCE-MANIFEST.json)
+. common/tools/temporal-metadata.sh
 package="infiltrator-${repository,,}"
 resource="System/Resources/Clocks/$name.so"
 work=$(mktemp -d);trap 'rm -rf "$work"' EXIT
