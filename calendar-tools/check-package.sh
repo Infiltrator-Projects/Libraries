@@ -4,8 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 package_file=$(realpath "${1:?Package required}")
 profile=${2:?Profile required}
-name=$(jq -r .name SOURCE-MANIFEST.json)
-repository=$(jq -r .repository SOURCE-MANIFEST.json)
+. common/tools/temporal-metadata.sh
 expected="infiltrator-${repository,,}"
 version=$(<VERSION)
 [[ $profile == portable ]] || version+='+native1'
@@ -30,6 +29,7 @@ pdf="$work/System/Resources/Documentation/$repository.pdf"
 [[ -f "$lib" && -f "$pdf" && ! -L "$lib" && ! -L "$pdf" ]] || exit 1
 [[ -z $(find "$work/System/Resources/Documentation" -mindepth 1 -type d -print -quit) ]] || { echo "Documentation must contain files directly, without component folders" >&2; exit 1; }
 [[ $(head -c 5 "$pdf") == '%PDF-' ]] || exit 1
+cmp docs/GUIDE.pdf "$pdf"
 [[ $(stat -c '%a' "$lib") == 644 && $(stat -c '%a' "$pdf") == 644 ]] || exit 1
 [[ $(sha256sum "$lib" | cut -d' ' -f1) == "$(dpkg-deb -f "$package_file" X-Infiltrator-Resource-SHA256)" ]] || exit 1
 ! readelf --dyn-syms --wide "$lib" | grep -q __gcov || exit 1
