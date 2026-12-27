@@ -36,28 +36,21 @@ fi
 if [[ $command == install && $build_only == 1 && $output == dist ]]; then
   echo 'Build-only must specify --output DIRECTORY' >&2;exit 2
 fi
-name=$(jq -r '.name' SOURCE-MANIFEST.json)
-repository=$(jq -r '.repository' SOURCE-MANIFEST.json)
-id=$(jq -r '.id' SOURCE-MANIFEST.json)
+. common/tools/temporal-metadata.sh
+bash common/tools/check-temporal-inputs.sh
 version=$(<VERSION)
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'Invalid version' >&2;exit 1; }
 slug=${repository,,}
 package="infiltrator-$slug"
 resource="System/Resources/Clocks/$name.so"
 guide="System/Resources/Documentation/$repository.pdf"
-if ! command -v jq >/dev/null 2>&1; then
-  if [[ $command == install && $build_only == 0 ]]; then
-    apt=(apt-get -o DPkg::Lock::Timeout=300); ((EUID!=0)) && apt=(sudo "${apt[@]}")
-    "${apt[@]}" update; "${apt[@]}" install -y --no-install-recommends jq
-  else echo "Missing jq build prerequisite" >&2; exit 1; fi
-fi
 source_revision=$(bash common/clock-tools/source-revision.sh)
 # Only these tools are build-time requirements. The installed .so/PDF need none of them.
-prereqs=(gcc make pkg-config dpkg dpkg-deb readelf strip jq ps2pdf tar sha256sum awk sed)
+prereqs=(gcc make pkg-config dpkg dpkg-deb readelf strip tar sha256sum awk sed)
 if [[ $command == release ]]; then prereqs+=(git); fi
 missing=()
 for bin in "${prereqs[@]}"; do command -v "$bin" >/dev/null || missing+=("$bin"); done
-for pc in $(jq -r '.build_dependencies[]' SOURCE-MANIFEST.json); do
+for pc in "${build_deps[@]}"; do
   if command -v pkg-config >/dev/null && ! pkg-config --exists "$pc"; then missing+=("$pc"); fi
 done
 if ((${#missing[@]})); then
@@ -66,16 +59,16 @@ if ((${#missing[@]})); then
     apt=(apt-get -o DPkg::Lock::Timeout=300)
     if ((EUID!=0)); then apt=(sudo "${apt[@]}"); fi
     "${apt[@]}" update
-    packages=(build-essential binutils pkg-config jq ghostscript tar gzip git)
-    if jq -e '.build_dependencies | index("glib-2.0") != null' SOURCE-MANIFEST.json >/dev/null; then packages+=(libglib2.0-dev); fi
-    if jq -e '.build_dependencies | index("icu-i18n") != null' SOURCE-MANIFEST.json >/dev/null; then packages+=(libicu-dev); fi
+    packages=(build-essential binutils pkg-config tar gzip git)
+    if requires glib-2.0; then packages+=(libglib2.0-dev); fi
+    if requires icu-i18n; then packages+=(libicu-dev); fi
     "${apt[@]}" install -y --no-install-recommends "${packages[@]}"
   else
     printf 'Missing build prerequisites: %s\n' "${missing[*]}" >&2;exit 1
   fi
 fi
 for bin in "${prereqs[@]}"; do command -v "$bin" >/dev/null || { echo "Still missing $bin" >&2;exit 1; };done
-for pc in $(jq -r '.build_dependencies[]' SOURCE-MANIFEST.json); do pkg-config --exists "$pc" || { echo "Still missing $pc" >&2;exit 1; };done
+for pc in "${build_deps[@]}"; do pkg-config --exists "$pc" || { echo "Still missing $pc" >&2;exit 1; };done
 [[ -f common/VERSION ]] || { echo 'Missing pinned Common sources' >&2;exit 1; }
 mkdir -p build
 build_package() {
@@ -127,8 +120,8 @@ build_package() {
   libc_min=$(readelf --version-info "$library" | grep -oE 'GLIBC_[0-9]+(\.[0-9]+)+' | sed 's/^GLIBC_//' | sort -Vu | tail -1)
   libc_min=${libc_min:-2.34}
   local deps="libc6 (>= $libc_min)"
-  if jq -e '.build_dependencies | index("glib-2.0") != null' SOURCE-MANIFEST.json >/dev/null; then deps+=', libglib2.0-0 (>= 2.74) | libglib2.0-0t64 (>= 2.74)'; fi
-  if jq -e '.build_dependencies | index("icu-i18n") != null' SOURCE-MANIFEST.json >/dev/null; then
+  if requires glib-2.0; then deps+=', libglib2.0-0 (>= 2.74) | libglib2.0-0t64 (>= 2.74)'; fi
+  if requires icu-i18n; then
     deps+=', libicu72 | libicu73 | libicu74 | libicu75 | libicu76 | libicu77 | libicu78 | libicu79 | libicu80 | libicu81'
   fi
   local checksum arch

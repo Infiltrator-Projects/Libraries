@@ -76,7 +76,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for command_name in jq bash grep; do
+          for command_name in c++ bash grep; do
             command -v "$command_name" >/dev/null 2>&1 || {
               echo "Runner is missing $command_name." >&2
               exit 1
@@ -84,7 +84,6 @@ jobs:
           done
       - name: Verify canonical web adapter
         run: |
-          jq --version
           bash tests/check_design.sh
 
       - name: Verify source licence markers
