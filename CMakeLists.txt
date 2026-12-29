@@ -120,6 +120,8 @@ if(INFILTRATR_COMMON_BUILD_TESTS)
     infiltratr_common_add_test(infiltratr-design-smoke tests/design_smoke.c InfiltratrCommon::Portable)
     infiltratr_common_add_test(infiltratr-format-smoke tests/format_smoke.c InfiltratrCommon::Common)
     infiltratr_common_add_test(infiltratr-dynlib-smoke tests/dynlib_smoke.c InfiltratrCommon::Common)
+    infiltratr_common_add_test(infiltratr-filesystem-partition-v2
+        tests/filesystem_partition_v2.c InfiltratrCommon::Portable)
     infiltratr_common_add_test(infiltratr-filesystem-module-v2-smoke
         tests/filesystem_module_v2_smoke.c InfiltratrCommon::Portable)
     infiltratr_common_add_test(infiltratr-filesystem-module-v2-host-io
