@@ -119,20 +119,3 @@ The optional `ifs_fs_volume_name_v2` suffix exposes mounted native filesystem-na
 `IfsFsHostRuntimeV2.legacy_codepage` is an optional structure suffix, independent of host capability flags. A zero or absent field requests the native provider default. A nonzero numeric IBM/Microsoft code page selects the legacy encoding on formats that support it. UTF-8 remains the only Common path and returned-name encoding. Filesystems that do not store legacy byte-encoded names need not interpret this option. Providers with a legacy encoding must reject an unsupported explicit page before mounting or formatting; the page is not inferred from user locale or written to a format that lacks an encoding identifier. The entropy-only and original host prefixes remain valid.
 
 Optional mounted inode accounting (`ifs_fs_volume_inodes_v2`) reports total and available native inode slots, including allocated root and open-but-unlinked inodes in total. Optional `ifs_fs_handle_append_v2` resolves EOF and writes within one provider operation gate, returning the actual starting byte offset and written count; errors must not report success. Neither extension alters the base V2 prefix or changes positional pwrite semantics. Unsupported providers return no negotiated extension.
-
-## Whole-disk partition operations
-
-A trusted filesystem module may extend its descriptor with the size-tagged
-`IfsPartitionModuleV2` tail in `infiltratr/filesystem_partition_v2.h`. The
-existing descriptor prefix, query groups and single exported symbol are
-unchanged. Consumers validate the module and use `ifs_fs_partition_v2` to
-obtain the two operations. An older module remains usable for existing
-volume operations and cannot authorise partition creation.
-
-Files, Test Media and other consumers ask each selected module to plan its
-slot in order. The application owns device identity, capacity, user consent,
-exclusive access and the bounded raw I/O callbacks. A selected module
-writes and verifies the complete mixed GPT once. Only after successful
-readback and system discovery of the same geometry may a consumer pass
-partition-relative hosts to the individual formatters. No host partitioning
-program or private application copy may substitute for absent operations.
