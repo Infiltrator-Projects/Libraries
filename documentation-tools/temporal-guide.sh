@@ -6,8 +6,21 @@ kind=${1:?Resource kind required}
 output=${2:?PDF destination required}
 root=${3:?Provider root required}
 case "$kind" in clock|calendar) ;; *) exit 2;; esac
-for cmd in python3 iconv fold ps2pdf; do command -v "$cmd" >/dev/null || { echo "Missing documentation prerequisite: $cmd" >&2; exit 1; }; done
+# The long reference edition has chapters and illustrations absent from GUIDE.json.
+# Never overwrite it with the old summary. For an export, check and copy the master.
+here=$(cd "$(dirname "$0")" && pwd)
 cd "$root"
+if [[ -f docs/HISTORY.md ]]; then
+    python3 "$here/check_manual.py" .
+    master=docs/GUIDE.pdf
+    if [[ ! "$output" -ef "$master" ]]; then
+        mkdir -p -- "$(dirname "$output")"
+        install -m 0644 -- "$master" "$output"
+    fi
+    printf '%s\n' 'Used the reviewed reference manual. No chapters were regenerated from GUIDE.json.'
+    exit 0
+fi
+for cmd in python3 iconv fold ps2pdf; do command -v "$cmd" >/dev/null || { echo "Missing documentation prerequisite: $cmd" >&2; exit 1; }; done
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 # Document editing only. Neither package profile runs this renderer.
 python3 - "$work" <<'PY'
