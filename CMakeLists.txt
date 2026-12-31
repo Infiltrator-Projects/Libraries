@@ -120,6 +120,15 @@ if(INFILTRATR_COMMON_BUILD_TESTS)
     infiltratr_common_add_test(infiltratr-design-smoke tests/design_smoke.c InfiltratrCommon::Portable)
     infiltratr_common_add_test(infiltratr-format-smoke tests/format_smoke.c InfiltratrCommon::Common)
     infiltratr_common_add_test(infiltratr-dynlib-smoke tests/dynlib_smoke.c InfiltratrCommon::Common)
+    add_library(infiltratr-file-providers-v1-fixture MODULE tests/file_providers_v1_fixture.c)
+    target_include_directories(infiltratr-file-providers-v1-fixture PRIVATE include)
+    target_compile_features(infiltratr-file-providers-v1-fixture PRIVATE c_std_11)
+    set_target_properties(infiltratr-file-providers-v1-fixture PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
+    infiltratr_common_add_test(infiltratr-file-providers-v1-smoke
+        tests/file_providers_v1_smoke.c InfiltratrCommon::Common)
+    target_compile_definitions(infiltratr-file-providers-v1-smoke PRIVATE
+        FILE_PROVIDERS_FIXTURE="$<TARGET_FILE:infiltratr-file-providers-v1-fixture>")
+    add_dependencies(infiltratr-file-providers-v1-smoke infiltratr-file-providers-v1-fixture)
     infiltratr_common_add_test(infiltratr-filesystem-module-v2-smoke
         tests/filesystem_module_v2_smoke.c InfiltratrCommon::Portable)
     infiltratr_common_add_test(infiltratr-filesystem-module-v2-host-io

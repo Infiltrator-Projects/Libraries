@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "infiltratr/core.h"
+#include "infiltratr/file_providers_v1.h"
 
 #include <stdio.h>
 #include <string.h>

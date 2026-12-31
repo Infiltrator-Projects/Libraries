@@ -76,6 +76,10 @@ $(BUILD_DIR)/format-smoke: tests/format_smoke.c $(ARCHIVE)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(ARCHIVE) -lm -o $@
 $(BUILD_DIR)/dynlib-smoke: tests/dynlib_smoke.c $(ARCHIVE)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(ARCHIVE) -lm $(DYNLIB_LIBS) -o $@
+$(BUILD_DIR)/file-providers-v1.so: tests/file_providers_v1_fixture.c include/infiltratr/file_providers_v1.h include/infiltratr/graphics.h | $(BUILD_DIR)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -shared $< -o "$@"
+$(BUILD_DIR)/file-providers-v1-smoke: tests/file_providers_v1_smoke.c $(ARCHIVE) $(BUILD_DIR)/file-providers-v1.so
+	$(CC) $(CPPFLAGS) $(CFLAGS) -DFILE_PROVIDERS_FIXTURE=\"$(abspath $(BUILD_DIR)/file-providers-v1.so)\" $< $(ARCHIVE) -lm $(DYNLIB_LIBS) -o "$@"
 $(BUILD_DIR)/temporal-resource-smoke: tests/temporal_resource_smoke.c $(ARCHIVE)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(ARCHIVE) -lm $(DYNLIB_LIBS) -o $@
 $(BUILD_DIR)/runtime-metadata-fixture/fixture.so: tests/temporal_runtime_fixture.c | $(BUILD_DIR)
@@ -136,7 +140,7 @@ portable-check: version-check $(BUILD_DIR)/portable-smoke $(BUILD_DIR)/portable-
 	./$(BUILD_DIR)/escape-smoke
 	./$(BUILD_DIR)/design-smoke
 check: portable-check $(BUILD_DIR)/core-smoke $(BUILD_DIR)/format-smoke \
-	$(BUILD_DIR)/dynlib-smoke $(BUILD_DIR)/temporal-resource-smoke \
+	$(BUILD_DIR)/dynlib-smoke $(BUILD_DIR)/file-providers-v1-smoke $(BUILD_DIR)/temporal-resource-smoke \
 	$(BUILD_DIR)/temporal-runtime-smoke $(BUILD_DIR)/temporal-calendar-smoke \
 	$(BUILD_DIR)/temporal-clock-provider-smoke \
 	$(BUILD_DIR)/posix-contract $(BUILD_DIR)/posix-path-smoke \
@@ -145,6 +149,7 @@ check: portable-check $(BUILD_DIR)/core-smoke $(BUILD_DIR)/format-smoke \
 	./$(BUILD_DIR)/core-smoke
 	./$(BUILD_DIR)/format-smoke
 	./$(BUILD_DIR)/dynlib-smoke
+	./$(BUILD_DIR)/file-providers-v1-smoke
 	./$(BUILD_DIR)/temporal-resource-smoke
 	./$(BUILD_DIR)/temporal-runtime-smoke
 	./$(BUILD_DIR)/temporal-calendar-smoke
