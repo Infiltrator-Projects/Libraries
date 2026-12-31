@@ -2,8 +2,6 @@
 
 # Libraries usage ledger
 
-See [Provider interfaces and DataTypes](docs/PROVIDER_INTERFACES.md) to create an independent module or validate its operations.
-
 **Filesystem ABI scope:** [single `.so` per filesystem, reusable ABI rather than shared format implementations](docs/FILESYSTEM_MODULE_ABI_RESPONSIBILITIES.md). The BOOT/kernel universal execution capability is not yet implemented.
 
 This ledger records why public Common operations exist and where ownership belongs. Tests alone do not justify public API.

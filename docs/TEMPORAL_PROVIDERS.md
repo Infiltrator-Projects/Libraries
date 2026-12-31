@@ -3,8 +3,9 @@
 ## Status
 
 The independent `Calendar-*` and `Clock-*` repositories own provider source,
-builds, tests, localized catalogues, packaging and releases. Common owns the public ABI, validation, discovery, loading and policy bridge.
-The [provider templates](PROVIDER_INTERFACES.md) use synthetic test cycles. Normal host
+builds, tests, localized catalogues, packaging and releases. Common preserves
+its original source as a reference and owns the public ABI, validation,
+discovery, loading and policy bridge. Normal host
 Gregorian date/locale services remain available without optional modules.
 The compiled clock table describes persisted modes and duration projections; it
 is never evidence that an executable clock is installed.
