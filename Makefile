@@ -12,7 +12,8 @@ PORTABLE_OBJECTS := $(BUILD_DIR)/core.o $(BUILD_DIR)/arithmetic.o \
 	$(BUILD_DIR)/config.o $(BUILD_DIR)/i18n.o $(BUILD_DIR)/token.o \
 	$(BUILD_DIR)/timing.o $(BUILD_DIR)/temporal.o $(BUILD_DIR)/temporal_clock.o $(BUILD_DIR)/format.o $(BUILD_DIR)/quantity.o $(BUILD_DIR)/graphics.o \
 	$(BUILD_DIR)/escape.o $(BUILD_DIR)/design.o
-OBJECTS := $(PORTABLE_OBJECTS) $(BUILD_DIR)/dynlib.o $(BUILD_DIR)/temporal_resource.o \
+OBJECTS := $(PORTABLE_OBJECTS) $(BUILD_DIR)/dynlib.o $(BUILD_DIR)/filesystem_module_loader.o \
+	$(BUILD_DIR)/temporal_resource.o \
 	$(BUILD_DIR)/temporal_runtime.o $(BUILD_DIR)/temporal_calendar.o $(BUILD_DIR)/temporal_system_calendar.o \
 	$(BUILD_DIR)/temporal_clock_resource.o $(BUILD_DIR)/posix.o \
 	$(BUILD_DIR)/posix_path.o $(BUILD_DIR)/posix_io.o $(BUILD_DIR)/posix_numeric.o \
@@ -157,3 +158,10 @@ check: portable-check $(BUILD_DIR)/core-smoke $(BUILD_DIR)/format-smoke \
 	./$(BUILD_DIR)/temporal-date-smoke
 clean:
 	rm -rf "$(BUILD_DIR)"
+
+.PHONY: provider-templates-check
+# Consumer test only. No installed provider or production format source is needed.
+$(BUILD_DIR)/provider-host: tests/provider_host.c $(ARCHIVE) $(wildcard include/infiltratr/datatype*.h)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(ARCHIVE) -lm $(DYNLIB_LIBS) -o "$@"
+provider-templates-check: $(BUILD_DIR)/provider-host
+	CXX="$(CXX)" bash tests/provider_templates.sh "$<"

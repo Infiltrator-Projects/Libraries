@@ -2,6 +2,14 @@
 
 **Filesystem-module boundary:** [Common owns reusable contracts, not filesystem implementations](FILESYSTEM_MODULE_ABI_RESPONSIBILITIES.md). The final per-format deliverable is one independently managed `.so`; BOOT and kernel implement generic environment adapters. Their current separate EFI/kernel compatibility remains transitional and does not imply a working universal loader.
 
+## Provider interfaces
+
+Common defines [the supported provider contracts](PROVIDER_INTERFACES.md).
+Existing time and filesystem loaders retain their ABI. The DataTypes interface lets
+programs request operations on streams, pictures, audio, tracks, archives and pages.
+Individual providers recognise and implement their own formats. The host chooses
+trusted modules and controls the lifetime of each request.
+
 ## Purpose
 
 Common is the canonical first-party shared library for portable mechanics, algorithms, design tokens, localisation, durable I/O and other behaviour that has proved genuinely reusable across the Infiltrator project family.
