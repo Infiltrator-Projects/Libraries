@@ -36,11 +36,11 @@ fs::path resource_dir(const char* env, const fs::path& fallback) {
 }
 void run(const fs::path& probe, const fs::path& root) {
     const fs::path calendar_root = resource_dir(
-        "INFILTRATR_CALENDAR_RESOURCE_DIRECTORY", "/System/Resources/Calendars");
+        "INFILTRATR_CALENDAR_RESOURCE_DIRECTORY", "/System/Libraries/Calendars");
     const fs::path clock_root = resource_dir(
-        "INFILTRATR_CLOCK_RESOURCE_DIRECTORY", "/System/Resources/Clocks");
-    const bool installed = calendar_root == fs::path("/System/Resources/Calendars") &&
-                           clock_root == fs::path("/System/Resources/Clocks");
+        "INFILTRATR_CLOCK_RESOURCE_DIRECTORY", "/System/Libraries/Clocks");
+    const bool installed = calendar_root == fs::path("/System/Libraries/Calendars") &&
+                           clock_root == fs::path("/System/Libraries/Clocks");
     const std::string manifest = read(root / "tools/temporal-providers.json");
     const std::regex object(R"(\{[^{}]*\})");
     std::vector<std::string> args{probe.string(), installed ? "--installed" : "--direct"};
@@ -57,7 +57,10 @@ void run(const fs::path& probe, const fs::path& root) {
         require(!name.empty() && name.find('/') == std::string::npos,
                 "Invalid temporal provider resource name");
         const fs::path directory = kind == "calendar" ? calendar_root : clock_root;
-        const fs::path path = directory / (name + ".so");
+        const fs::path resource = field(entry, "resource");
+        require(resource.extension() == ".so" && resource.has_filename(),
+                "Invalid temporal module path");
+        const fs::path path = directory / resource.filename();
         require(fs::is_regular_file(path), "Expected installed .so not found: " + path.string());
         args.push_back(kind);
         args.push_back(id);

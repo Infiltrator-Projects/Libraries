@@ -37,6 +37,35 @@ font_matches() {
         printf '%s  %s\n' "$expected" "$location" | sha256sum -c - >/dev/null 2>&1
 }
 
+native_font_path() {
+    case "$1" in
+        daimler_cac_app_regular.ttf) printf '%s\n' 'Daimler CAC/App Regular.ttf' ;;
+        daimler_cac_regular.ttf) printf '%s\n' 'Daimler CAC/Regular.ttf' ;;
+        daimler_cs_app_demi.ttf) printf '%s\n' 'Daimler CS/App Demi.ttf' ;;
+        daimler_cs_app_regular.ttf) printf '%s\n' 'Daimler CS/App Regular.ttf' ;;
+        daimler_cs_demi.ttf) printf '%s\n' 'Daimler CS/Demi.ttf' ;;
+        daimler_cs_regular.ttf) printf '%s\n' 'Daimler CS/Regular.ttf' ;;
+        mb_corpo_a_screen_1_cond_regular.ttf) printf '%s\n' 'MB Corpo A/Screen 1 Condensed Regular.ttf' ;;
+        mb_corpo_a_screen_2_cond_regular.ttf) printf '%s\n' 'MB Corpo A/Screen 2 Condensed Regular.ttf' ;;
+        mb_corpo_a_text_cond_regular.ttf) printf '%s\n' 'MB Corpo A/Text Condensed Regular.ttf' ;;
+        mb_corpo_a_title_cond_regular.ttf) printf '%s\n' 'MB Corpo A/Title Condensed Regular.ttf' ;;
+        mb_corpo_a_title_regular.ttf) printf '%s\n' 'MB Corpo A/Title Regular.ttf' ;;
+        mb_corpo_s_text_bold.ttf) printf '%s\n' 'MB Corpo S/Text Bold.ttf' ;;
+        mb_corpo_s_text_cond_bold.ttf) printf '%s\n' 'MB Corpo S/Text Condensed Bold.ttf' ;;
+        mb_corpo_s_text_cond_light.ttf) printf '%s\n' 'MB Corpo S/Text Condensed Light.ttf' ;;
+        mb_corpo_s_text_cond_regular.ttf) printf '%s\n' 'MB Corpo S/Text Condensed Regular.ttf' ;;
+        mb_corpo_s_text_light.ttf) printf '%s\n' 'MB Corpo S/Text Light.ttf' ;;
+        mb_corpo_s_text_regular.ttf) printf '%s\n' 'MB Corpo S/Text Regular.ttf' ;;
+        mb_corpo_s_title_bold.ttf) printf '%s\n' 'MB Corpo S/Title Bold.ttf' ;;
+        mb_corpo_s_title_cond_bold.ttf) printf '%s\n' 'MB Corpo S/Title Condensed Bold.ttf' ;;
+        mb_corpo_s_title_cond_light.ttf) printf '%s\n' 'MB Corpo S/Title Condensed Light.ttf' ;;
+        mb_corpo_s_title_cond_regular.ttf) printf '%s\n' 'MB Corpo S/Title Condensed Regular.ttf' ;;
+        mb_corpo_s_title_light.ttf) printf '%s\n' 'MB Corpo S/Title Light.ttf' ;;
+        mb_corpo_s_title_regular.ttf) printf '%s\n' 'MB Corpo S/Title Regular.ttf' ;;
+        *) return 1 ;;
+    esac
+}
+
 pending=""
 trap 'if [ -n "$pending" ]; then rm -f -- "$pending"; fi' 0
 count=0
@@ -52,13 +81,19 @@ while read -r checksum filename; do
     [ "${#checksum}" -eq 64 ] || exit 4
     case "$checksum" in *[!0-9a-f]*) exit 4 ;; esac
     count=$((count + 1))
-    destination="$FONT_DIR/$filename"
+    relative=$(native_font_path "$filename") || exit 4
+    family="$FONT_DIR/${relative%/*}"
+    [ ! -L "$family" ] || exit 4
+    mkdir -p -- "$family"
+    destination="$FONT_DIR/$relative"
+    [ ! -L "$destination" ] || exit 4
     if font_matches "$checksum" "$destination"; then
         continue
     fi
     pending="$FONT_DIR/.$filename.new.$$"
     rm -f -- "$pending"
-    local_seed="$SOURCE_DIR/$filename"
+    local_seed="$SOURCE_DIR/$relative"
+    [ -f "$local_seed" ] || local_seed="$SOURCE_DIR/$filename"
     if font_matches "$checksum" "$local_seed"; then
         # InfiltratorOS can seed the cache without another data copy.
         ln -- "$local_seed" "$pending" 2>/dev/null ||

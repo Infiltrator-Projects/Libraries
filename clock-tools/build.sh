@@ -42,8 +42,8 @@ version=$(<VERSION)
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'Invalid version' >&2;exit 1; }
 slug=${repository,,}
 package="infiltrator-$slug"
-resource="System/Resources/Clocks/$name.so"
-guide="System/Resources/Documentation/$repository.pdf"
+resource="System/Libraries/Clocks/${name% Clock}.so"
+guide="System/Resources/Manuals/Clocks/${name% Clock}.pdf"
 source_revision=$(bash common/clock-tools/source-revision.sh)
 # Only these tools are build-time requirements. The installed .so/PDF need none of them.
 prereqs=(gcc make pkg-config dpkg dpkg-deb readelf strip tar sha256sum awk sed)

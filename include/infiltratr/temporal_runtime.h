@@ -27,9 +27,9 @@ extern "C" {
     "infiltratr_temporal_resource_metadata_v1"
 
 #define INFILTRATR_TEMPORAL_NATIVE_CALENDAR_DIRECTORY \
-    "/System/Resources/Calendars"
+    "/System/Libraries/Calendars"
 #define INFILTRATR_TEMPORAL_NATIVE_CLOCK_DIRECTORY \
-    "/System/Resources/Clocks"
+    "/System/Libraries/Clocks"
 
 /**
  * Product-neutral identity exported by one native temporal resource module.

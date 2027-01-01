@@ -24,10 +24,10 @@ work=$(mktemp -d);trap 'rm -rf "$work"' EXIT
 dpkg-deb --extract "$package_file" "$work"
 mapfile -d '' -t files < <(find "$work" -type f -print0)
 ((${#files[@]}==2)) || { echo "Expected exactly two installed files; found ${#files[@]}" >&2;exit 1; }
-lib="$work/System/Resources/Clocks/$name.so"
-pdf="$work/System/Resources/Documentation/$repository.pdf"
+lib="$work/System/Libraries/Clocks/${name% Clock}.so"
+pdf="$work/System/Resources/Manuals/Clocks/${name% Clock}.pdf"
 [[ -f "$lib" && -f "$pdf" && ! -L "$lib" && ! -L "$pdf" ]] || exit 1
-[[ -z $(find "$work/System/Resources/Documentation" -mindepth 1 -type d -print -quit) ]] || { echo "Documentation must contain files directly, without component folders" >&2; exit 1; }
+[[ -z $(find "$work/System/Resources/Manuals/Clocks" -mindepth 1 -type d -print -quit) ]] || { echo "Documentation must contain files directly, without component folders" >&2; exit 1; }
 [[ $(head -c 5 "$pdf") == '%PDF-' ]] || exit 1
 cmp docs/GUIDE.pdf "$pdf"
 [[ $(stat -c '%a' "$lib") == 644 && $(stat -c '%a' "$pdf") == 644 ]] || exit 1

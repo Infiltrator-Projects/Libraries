@@ -2,7 +2,7 @@
 
 Common exposes the normal host Gregorian calendar through platform date and
 locale services. Installed, validated `.so` implementations add capabilities
-under `/System/Resources/Calendars`; no custom chronology is used when its
+under `/System/Libraries/Calendars`; no custom chronology is used when its
 module is missing. The default clock likewise follows normal system time.
 
 The thirty-one optional calendars and twenty-three clocks are built and released

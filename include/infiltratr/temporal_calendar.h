@@ -111,7 +111,7 @@ infiltratr_temporal_calendar_module_open(const char *module_path);
 
 /**
  * Open the first validated native system resource with the requested stable ID.
- * Only the canonical /System/Resources/Calendars catalogue is searched.
+ * Only the canonical /System/Libraries/Calendars catalogue is searched.
  */
 InfiltratrTemporalCalendarModule *
 infiltratr_temporal_calendar_module_open_id(const char *calendar_id);

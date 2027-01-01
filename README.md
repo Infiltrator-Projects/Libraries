@@ -80,8 +80,8 @@ production provider build, combined package builder or calendar/clock binary rel
 already installed independent provider packages; it never builds those modules.
 
 Calendar, Files and System Settings use normal platform date/time services when
-no additional modules are installed. Validated modules in `/System/Resources/Calendars`
-and `/System/Resources/Clocks` add capabilities. Custom implementations are built
+no additional modules are installed. Validated modules in `/System/Libraries/Calendars`
+and `/System/Libraries/Clocks` add capabilities. Custom implementations are built
 only as those modules; applications never contain substitute custom algorithms.
 
 

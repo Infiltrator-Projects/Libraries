@@ -58,7 +58,7 @@ typedef struct InfiltratrTemporalClockModule InfiltratrTemporalClockModule;
 InfiltratrTemporalClockModule *
 infiltratr_temporal_clock_module_open(const char *module_path);
 
-/** Load from the canonical /System/Resources/Clocks directory only. */
+/** Load from the canonical /System/Libraries/Clocks directory only. */
 InfiltratrTemporalClockModule *
 infiltratr_temporal_clock_module_open_id(const char *clock_id);
 

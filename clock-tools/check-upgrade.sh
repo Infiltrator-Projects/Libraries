@@ -6,7 +6,7 @@ cd "$(dirname "$0")/../.."
 package_file=$(realpath "${1:?Package required}")
 . common/tools/temporal-metadata.sh
 package="infiltrator-${repository,,}"
-resource="System/Resources/Clocks/$name.so"
+resource="System/Libraries/Clocks/${name% Clock}.so"
 work=$(mktemp -d);trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/legacy/DEBIAN" "$work/legacy/$(dirname "$resource")"
 cat > "$work/legacy/DEBIAN/control" <<'CONTROL'
@@ -17,7 +17,7 @@ Maintainer: Infiltrator Projects <noreply@infiltrator-projects.invalid>
 Description: isolated legacy ownership fixture
 CONTROL
 printf 'legacy module' > "$work/legacy/$resource"
-printf 'unrelated module' > "$work/legacy/System/Resources/Clocks/Other Provider.so"
+printf 'unrelated module' > "$work/legacy/System/Libraries/Clocks/Other Provider.so"
 dpkg-deb --root-owner-group --build "$work/legacy" "$work/legacy.deb"
 dpkg=(dpkg --root "$work/system")
 "${dpkg[@]}" --unpack "$work/legacy.deb"
@@ -25,12 +25,12 @@ dpkg=(dpkg --root "$work/system")
 owner=$(dpkg-query --admindir "$work/system/var/lib/dpkg" --search "/$resource")
 [[ $owner == "$package: /$resource" ]] || { echo "Ownership transfer failed: $owner" >&2; exit 1; }
 [[ $(head -c 4 "$work/system/$resource" | od -An -tx1 | tr -d ' \n') == 7f454c46 ]] || exit 1
-[[ -f "$work/system/System/Resources/Clocks/Other Provider.so" ]] || exit 1
+[[ -f "$work/system/System/Libraries/Clocks/Other Provider.so" ]] || exit 1
 "${dpkg[@]}" --remove "$package"
-[[ ! -e "$work/system/$resource" && -e "$work/system/System/Resources/Clocks/Other Provider.so" ]] || exit 1
+[[ ! -e "$work/system/$resource" && -e "$work/system/System/Libraries/Clocks/Other Provider.so" ]] || exit 1
 "${dpkg[@]}" --unpack "$package_file"
 "${dpkg[@]}" --remove infiltrator-calendar-resources
-[[ -e "$work/system/$resource" && ! -e "$work/system/System/Resources/Clocks/Other Provider.so" ]] || exit 1
+[[ -e "$work/system/$resource" && ! -e "$work/system/System/Libraries/Clocks/Other Provider.so" ]] || exit 1
 echo "$package: legacy ownership transfer and independent removal passed"
 
 # Upgrade the same independent package from its old nested manual location.
@@ -38,7 +38,7 @@ echo "$package: legacy ownership transfer and independent removal passed"
 # preserving unrelated documentation already present at the shared root.
 layout="$work/layout-legacy"
 legacy_guide="System/Resources/Documentation/$repository/$name.pdf"
-guide="System/Resources/Documentation/$repository.pdf"
+guide="System/Resources/Manuals/Clocks/${name% Clock}.pdf"
 mkdir -p "$layout/DEBIAN" "$layout/$(dirname "$resource")" "$layout/$(dirname "$legacy_guide")"
 cat > "$layout/DEBIAN/control" <<CONTROL
 Package: $package

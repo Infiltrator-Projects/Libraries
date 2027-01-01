@@ -187,7 +187,7 @@ Json catalogue(const fs::path& root) {
         const string repository = str(entry, "repository");
         const string package = str(entry, "package");
         require(std::regex_match(repository, std::regex(R"((Calendar|Clock)-[A-Za-z0-9-]+)")) &&
-                package == "infiltrator-" + lowercase(repository) &&
+                package == lowercase(repository) &&
                 names.insert(package).second,
                 "Invalid independent provider identity");
     }
