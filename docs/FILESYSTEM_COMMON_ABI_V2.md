@@ -42,6 +42,32 @@ and format. Format requires independently qualified exclusive access.
 each versioned separately. Defragmenter plans and moves via the provider's
 relocation engine; consumers do not interpret filesystem block allocation.
 
+## Identity and validation
+
+`filesystem_identity_v2.h` defines the optional `IfsFsIdentityCoreV2` suffix.
+Its first member is the unchanged `IfsFsCoreOpsV2`. A provider reports the
+size of its entire table in `base.header.structure_bytes`. Hosts check the
+size, revision, tag and callback with `ifs_fs_identity_core_v2()` after
+validating the normal V2 descriptor. There is no new export or ABI number.
+
+* `identify` reads bounded format evidence on a read-only runtime. It returns
+  `IFS_FS_OK` for the provider's format, `IFS_FS_NOT_FOUND` for no match,
+  or an inconclusive error such as `IFS_FS_IO_ERROR`. It cannot mount,
+  repair, replay a journal or grant a write operation.
+* `base.probe` retains the original validation and variant checks. A failed
+  probe can coexist with a known identity. A successful probe alone does
+  not assert that every allocation structure or file is healthy.
+* A consumer requires one unambiguous match, rechecks the selected provider
+  on the actual operation's lease and enforces its own capability and
+  confirmation checks. Filesystem family identification cannot supply an
+  explicit geometry option for signatureless media.
+
+An original V2 CORE table has only the strict probe. Hosts supporting it
+can use a successful probe as positive evidence. They cannot recover a
+separate identity after a negative result. An invalid extension must fail
+closed. The header is mirrored alongside the freestanding providers so
+that an older SDK pin can still build the identical layout.
+
 ## Consumers
 
 Files, Filesystems, Defragmenter, Boot and Kernel discover only the
